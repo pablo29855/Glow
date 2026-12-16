@@ -265,9 +265,13 @@ Valores de referencia ya medidos en el prototipo (escala 0 a 255). «Actual» es
 
 **Criterio de salida:**
 
-- [ ] Las 14 animaciones dan 20 o menos.
-- [ ] Cuatro franjas dibujadas por separado y unidas difieren 1 o menos de la pantalla completa (en el prototipo: 0 o 1).
-- [ ] Ningún canal de color supera al alfa.
+- [x] Las 14 animaciones dan 20 o menos.
+- [x] Cuatro franjas dibujadas por separado y unidas difieren 1 o menos de la pantalla completa (en el prototipo: 0 o 1).
+- [x] Ningún canal de color supera al alfa.
+
+> **Resultado (16-12-2026, Direct3D 11 en Intel UHD, `pytest tests/test_continuity.py -s`):** peor salto en esquina Arcoíris 5, Cometa 4, Gemelos 5, Respiración 5, Drop 4, Escenario 4, Arena 5, Escáner 3, Ecualizador 6, Lluvia 9, Fuego 12, Tormenta 2, Sirena 5, Aurora 5. Franjas unidas contra pantalla completa: 1 en las 14 (el tramado usa `gl_FragCoord`, que cambia de origen en cada franja). Ningún canal por encima del alfa.
+>
+> Cambios al implementar: `tests/glowrender.py` dibuja con `QQuickView.grabWindow()` **sin mostrar la ventana**, así que fija el tamaño del elemento raíz a mano: una vista oculta no recibe el evento de cambio de tamaño y la capa mediría 0×0. Con la ventana oculta Qt crea un dispositivo Direct3D en cada captura (unos 0,3 s), y las 28 pruebas tardan 38 s. `GlowState` expone sus propiedades de solo lectura con `pyqtProperty` generadas en bucle a partir de `LOOK` y `TICK`, con las dos señales `looked` y `ticked`. `look_of(cfg)` convierte unos ajustes en lo que lee `look`, y sirve igual para las miniaturas. Sin música, los golpes de muestra se inyectan siempre (no solo con Escenario, Arena y Tormenta), como hace el prototipo.
 
 ## Fase 3. Franjas reales: `glowlib/overlay.py`
 

@@ -8,3 +8,4 @@ glow_profiles.json
 *.tmp
 .venv/
 .venv-dev/
+.pytest_cache/
