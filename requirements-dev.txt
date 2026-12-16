@@ -1,0 +1,4 @@
+# Only to compile shaders/glow.frag (tools/build_shaders.py). Install in a SEPARATE
+# virtual environment: PyQt6 has no qsb tool, and PySide6 next to PyQt6 breaks
+# PyInstaller's DLL collection. Tests and the installer use requirements.txt + pytest pyinstaller.
+PySide6==6.12.*

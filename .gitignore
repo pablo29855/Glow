@@ -6,3 +6,5 @@ dist/
 glow.json
 glow_profiles.json
 *.tmp
+.venv/
+.venv-dev/

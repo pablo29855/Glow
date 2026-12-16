@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nueva interfaz de GLOW</title>
+<meta name="claude:search" content="Prototipo interactivo de la nueva interfaz de GLOW, una app de Windows que ilumina los bordes de los monitores. Se eligen estilos, animaciones, colores y estéreo, y la vista previa con varios monitores responde en vivo. Incluye una lupa que compara el borde actual con el nuevo. Maqueta, mockup, rediseño de ajustes.">
+<style>
+/* Tokens: los mismos nombres van en Theme.qml */
+:root{color-scheme:light dark;--bg:light-dark(#E9EBF0,#171922);--surface:light-dark(#FFFFFF,#222530);--ink:light-dark(#12141C,#F2F3F8);--muted:light-dark(#565B6C,#A7ACBD);--line:light-dark(#D3D7E0,#383C4B);--stage:#0B0D14;--onstage:#E9ECF5;--dimstage:#9BA1B5}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:light-dark(#CDD2DC,#0D0E14);color:var(--ink);font:15px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+h1,h2,h3{font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;line-height:1.15;letter-spacing:-.01em}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+.win{max-width:1240px;margin:24px auto 0;background:var(--bg);border-radius:12px;overflow:hidden;box-shadow:0 24px 70px rgba(10,14,30,.34),0 0 0 1px rgba(10,14,30,.16)}
+.bar{display:flex;align-items:center;height:36px;padding-left:14px;font-size:13px;gap:8px}
+.bar b{font-weight:400;flex:1}.bar i{width:46px;height:36px;display:grid;place-items:center}.bar svg{width:11px;height:11px;stroke:currentColor;fill:none}
+.top{display:flex;align-items:center;gap:12px 24px;padding:8px 24px 16px;flex-wrap:wrap}
+.top h1{font-size:28px;font-weight:600}.top p{color:var(--muted);flex:1 1 150px}
+.lab{display:flex;align-items:center;gap:10px;min-height:44px}
+.sw{width:44px;height:26px;border-radius:13px;background:light-dark(#A9AFBF,#565C70);position:relative;transition:background .18s;flex:none}
+.sw::before{content:"";position:absolute;inset:-9px}
+.sw::after{content:"";position:absolute;width:18px;height:18px;border-radius:9px;left:4px;top:4px;background:#fff;transition:transform .22s cubic-bezier(.3,1.3,.5,1),background .18s}
+.sw[aria-checked=true]{background:var(--ink)}.sw[aria-checked=true]::after{transform:translateX(18px);background:var(--surface)}
+.seg{display:inline-flex;background:light-dark(#DADDE5,#2B2F3C);border-radius:10px;padding:3px;flex-wrap:wrap}
+.seg button{padding:7px 15px;border-radius:8px;min-height:36px;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(10,14,30,.2)}
+.stage{background:var(--stage);color:var(--onstage);position:relative;padding:0 24px 18px}
+#desk{position:relative;height:clamp(150px,26vw,286px)}
+#desk canvas{position:absolute;inset:0;width:100%;height:100%}
+#desk span{position:absolute;background:#141722;box-shadow:0 0 0 2px #2A2E3D;display:grid;place-items:center;color:#6F768C;font-size:13px}
+#veil{position:absolute;inset:0;display:grid;place-items:center;background:rgba(11,13,20,.72);font-size:17px}
+#veil[hidden]{display:none}
+.field{display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center;color:var(--dimstage);font-size:13px;margin:0 auto}.field span{margin-top:-6px}
+.axis{position:relative;height:38px}.axis::before{content:"";position:absolute;left:0;right:0;top:15px;height:2px;border-radius:1px;background:#343949}
+.axis::after{content:"";position:absolute;left:50%;top:10px;width:2px;height:12px;margin-left:-1px;background:#343949}
+.axis i{position:absolute;top:16px;width:22px;height:22px;margin:-11px;border-radius:50%;left:50%;z-index:1}
+.legend{display:flex;gap:6px 20px;justify-content:center;flex-wrap:wrap;color:var(--dimstage);font-size:13px}
+.legend span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:5px;margin-right:7px;background:var(--c)}
+nav{display:flex;gap:2px;padding:10px 16px 0;overflow-x:auto;scrollbar-width:none}
+nav button{flex:none;padding:11px 15px;min-height:44px;color:var(--muted);font-size:16px;position:relative;white-space:nowrap}
+nav button[aria-selected=true]{color:var(--ink);font-weight:600}
+nav button[aria-selected=true]::after{content:"";position:absolute;left:15px;right:15px;bottom:4px;height:3px;border-radius:2px;background:var(--glow)}
+main{padding:16px 24px 28px;min-height:400px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:22px 18px;align-items:start}
+.tile{text-align:left;position:relative;display:block;width:100%}
+.tile canvas{display:block;width:100%;aspect-ratio:16/9;background:#12141D;border-radius:5px;outline:2px solid transparent;outline-offset:3px;transition:outline-color .15s}
+.tile[aria-pressed=true] canvas,.mode.on canvas{outline-color:var(--ink)}
+.tile:hover canvas{outline-color:var(--muted)}.tile[aria-pressed=true]:hover canvas{outline-color:var(--ink)}
+.tile b{display:block;font-weight:600;margin-top:10px}.tile small,.hint{font-size:13px;color:var(--muted)}
+.mode{position:relative;container-type:inline-size}.mode .sw{position:absolute;right:0;top:calc(56.25cqw + 9px)}.mode .tile b{padding-right:50px}
+.head{display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap;margin-bottom:18px}.head p{flex:1 1 260px;color:var(--muted)}
+.btn{background:var(--ink);color:var(--surface);border-radius:9px;padding:9px 16px;min-height:40px}.btn.q{background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:4px 56px}
+h2{font-size:20px;font-weight:600;margin:0 0 6px}.cols+h2,.cols+.head,.pal+.cols{margin-top:26px}
+.row{display:grid;grid-template-columns:1fr auto;gap:0 14px;padding:10px 0;align-items:center}
+.row label,.row>b{font-weight:600}.row output{font-variant-numeric:tabular-nums}.row .hint{grid-column:1/-1}.row.c .hint{grid-column:1}.row.c>:last-child{grid-row:1/3;grid-column:2}
+input[type=range]{grid-column:1/-1;appearance:none;width:100%;height:30px;margin:0;background:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(var(--line),var(--line)) right/calc(100% - var(--v)) 100% no-repeat,var(--glow)}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(var(--line),var(--line)) right/calc(100% - var(--v)) 100% no-repeat,var(--glow)}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:20px;height:20px;margin-top:-7px;border-radius:10px;background:var(--surface);border:2px solid var(--ink)}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:10px;background:var(--surface);border:2px solid var(--ink)}
+.pal{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px}
+.pal button{text-align:left;min-height:44px}.pal i{display:block;height:30px;border-radius:8px;margin-bottom:6px;outline:2px solid transparent;outline-offset:3px}.pal [aria-pressed=true] i{outline-color:var(--ink)}
+.chips{display:flex;gap:10px;margin:16px 0 22px;flex-wrap:wrap}.chips input{width:52px;height:52px;border:0;padding:0;border-radius:14px;background:none;cursor:pointer}
+.chips input::-webkit-color-swatch-wrapper{padding:0}.chips input::-webkit-color-swatch{border:0;border-radius:14px}
+.chips button{width:52px;height:52px;border-radius:14px;box-shadow:inset 0 0 0 1px var(--muted);font-size:22px}
+details{margin-top:18px}summary{cursor:pointer;font-weight:600;padding:10px 0}
+</style>
+<p id="note" hidden style="max-width:1240px;margin:20px auto 0;padding:0 24px"><b>Animación en pausa.</b> Tu navegador está dibujando sin la tarjeta gráfica y eso puede trabar el equipo. Actívala en Configuración, Sistema, «Usar aceleración de gráficos», y pulsa Reanudar, al final de la página.</p>
+<div class="win">
+ <div class="bar"><svg viewBox="0 0 16 16" style="width:16px;height:16px"><circle cx="8" cy="8" r="5.6" stroke="#7c4dff" stroke-width="2.4"/><path d="M8 2.4A5.6 5.6 0 0 1 13.6 8" stroke="#00c8ee" stroke-width="2.4"/><path d="M2.4 8A5.6 5.6 0 0 0 8 13.6" stroke="#ff4081" stroke-width="2.4"/></svg><b>GLOW</b>
+ <i><svg viewBox="0 0 11 11"><path d="M0 5.5h11"/></svg></i><i><svg viewBox="0 0 11 11"><path d="M.5.5h10v10H.5z"/></svg></i><i><svg viewBox="0 0 11 11"><path d="M0 0l11 11M11 0L0 11"/></svg></i></div>
+ <div class="top"><h1>GLOW</h1><p id="status" role="status">Encendido en 3 pantallas</p>
+  <div class="seg" id="sim" role="group" aria-label="Simular en la vista previa"></div>
+  <div class="lab"><span id="l1">Ver en mis pantallas</span><button class="sw" role="switch" aria-checked="false" aria-labelledby="l1" id="live"></button></div>
+  <div class="lab"><span id="l2">Efecto</span><button class="sw" role="switch" aria-checked="true" aria-labelledby="l2" id="power"></button></div></div>
+ <section class="stage" aria-label="Vista previa de tus pantallas"><div id="desk"><canvas id="gl"></canvas><div id="veil" hidden>Efecto apagado</div></div>
+  <div class="field" id="field"><span>Izquierda</span><div class="axis"><i></i><i></i><i></i></div><span>Derecha</span></div>
+  <div class="legend" id="legend"><span style="--c:#FF6B57">Graves</span><span style="--c:#FFD166">Medios</span><span style="--c:#59D8FF">Agudos</span></div></section>
+ <nav role="tablist" id="tabs" aria-label="Secciones"></nav><main id="panel" role="tabpanel" tabindex="-1"></main>
+</div>
+<style>
+.proof{max-width:1240px;margin:56px auto 64px;padding:0 24px}.proof h2{font-size:30px;margin-bottom:10px}.proof>p{max-width:68ch}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:24px;margin:20px 0}
+figure{margin:0}figure canvas{display:block;width:100%;aspect-ratio:8/5;background:#12141D;border-radius:6px}figcaption{padding-top:10px}
+.ctl{display:flex;gap:14px 24px;flex-wrap:wrap;align-items:center}.ctl .seg button[aria-pressed=false]{color:light-dark(#3F4455,#B9BECC)}
+</style>
+<section class="proof"><h2>La misma esquina, antes y después</h2>
+<p>Esquina superior izquierda del segundo monitor, ampliada. A la izquierda corren las fórmulas del motor actual: 512 pasos de color para todos los monitores y un salto en la unión. A la derecha, el motor nuevo.</p>
+<div class="two"><figure><canvas id="old" width="640" height="400"></canvas><figcaption><b>Motor actual</b></figcaption></figure><figure><canvas id="neu" width="640" height="400"></canvas><figcaption><b>Motor nuevo</b></figcaption></figure></div>
+<div class="ctl"><span>Controles solo del prototipo</span><div class="seg" id="lens" role="group" aria-label="Animación de la comparación"></div><div class="seg" id="mons" role="group" aria-label="Número de monitores"></div><button class="btn q" id="pause">Pausar</button></div></section>
+
+<script id="core" type="x-shader/glsl">
+// ===== GLOW CORE =====  (idéntico en el prototipo WebGL y en Qt; no dividir)
+// MODE (0..13) se define al compilar: un programa pequeño por animación.
+// Varias animaciones a la vez = varias capas apiladas con mezcla normal.
+// Regla de oro: todo es función continua de la posición. Nada de índices,
+// tablas, booleanos por borde ni números aleatorios por muestra.
+const float PI = 3.14159265;
+
+float sat(float v) { return clamp(v, 0.0, 1.0); }
+float ringDist(float a) { a = fract(a); return min(a, 1.0 - a); }
+float bell(float v) { return exp(-v * v); }
+float hash1(float n) { return fract(sin(n * 127.1 + 311.7) * 43758.5453); }
+
+// ruido suave 0..1 (senos desfasados): nunca produce escalones
+float drift(float v, float t, float scale, float seed) {
+    float s = sin(2.0 * PI * (v * scale + t * 0.13) + seed)
+            + sin(2.0 * PI * (v * scale * 2.3 - t * 0.21) + 1.7 + seed) / 2.3
+            + sin(2.0 * PI * (v * scale * 4.1 + t * 0.37) + 4.2 + seed) / 4.1
+            + sin(2.0 * PI * (v * scale * 7.7 - t * 0.55) + 2.9 + seed) / 7.7;
+    return sat(0.5 + 0.43 * s);
+}
+
+vec3 hsv(float h, float s) {
+    vec3 k = abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0);
+    return mix(vec3(1.0), clamp(k - 1.0, 0.0, 1.0), s);
+}
+
+vec3 stopAt(int i) {
+    if (i == 0) return c0.rgb;
+    if (i == 1) return c1.rgb;
+    if (i == 2) return c2.rgb;
+    if (i == 3) return c3.rgb;
+    if (i == 4) return c4.rgb;
+    return c5.rgb;
+}
+
+vec4 pulseAt(int i) {   // x = paneo 0..1, y = edad en s, z = fuerza, w = tono
+    if (i == 0) return p0;
+    if (i == 1) return p1;
+    if (i == 2) return p2;
+    if (i == 3) return p3;
+    if (i == 4) return p4;
+    if (i == 5) return p5;
+    if (i == 6) return p6;
+    return p7;
+}
+
+// paleta mezclada en luz lineal: sin zonas grises entre dos colores vivos
+vec3 palette(float tone, bool cyclic) {
+    int n = int(paletteCount + 0.5);
+    if (n <= 1) return c0.rgb;
+    int segments = cyclic ? n : n - 1;
+    float pos = (cyclic ? fract(tone) : sat(tone)) * float(segments);
+    int i = min(int(pos), segments - 1);
+    int j = i + 1 == n ? 0 : i + 1;
+    vec3 a = stopAt(i), b = stopAt(j);
+    return sqrt(mix(a * a, b * b, smoothstep(0.0, 1.0, pos - float(i))));
+}
+
+vec3 tint(int mode, float tone) {
+    if (spectrum < 0.5) return palette(tone, mode == 0);
+    vec3 k = vec3(0.0, 1.0, 1.0);                       // tono base, recorrido, saturación
+    if (mode == 1) k = vec3(0.56, 0.30, 1.0);
+    if (mode == 2) k = vec3(0.80, 0.225, 1.0);
+    if (mode == 3) k = vec3(0.62, 0.10, 0.875);
+    if (mode == 4) k = vec3(0.50, 0.33, 1.0);
+    if (mode == 5) k = vec3(0.50, 0.40, 1.0);
+    if (mode == 6) k = vec3(0.55, 0.45, 1.0);
+    if (mode == 7) k = vec3(0.98, 0.06, 1.0);
+    if (mode == 8) k = vec3(0.33, -0.33, 1.0);
+    if (mode == 9) k = vec3(0.55, 0.12, 1.0);
+    if (mode == 10) k = vec3(0.00, 0.13, 1.0);
+    if (mode == 11) k = vec3(0.62, 0.12, 0.8);
+    if (mode == 12) k = vec3(0.00, 0.64, 1.0);
+    if (mode == 13) k = vec3(0.38, 0.45, 0.9);
+    return hsv(k.x + k.y * tone, saturation * k.z);
+}
+
+// ---- estéreo: el sonido es un campo continuo a lo ancho del escritorio ----
+float side(float X) { return smoothstep(0.0, 1.0, X); }
+vec3 soundAt(float X) { return mix(bandsL.xyz, bandsR.xyz, side(X)); }  // graves, medios, agudos
+
+// cuánto llega a X un golpe paneado en `pan`: al centro suena en todo el escritorio
+float panGain(float pan, float X) {
+    vec2 g = min(vec2(1.0), 2.0 * vec2(1.0 - pan, pan));
+    return mix(1.0, mix(g.x, g.y, side(X)), stereo);
+}
+
+float hitAt(float X) {
+    float v = 0.0;
+    for (int i = 0; i < 8; i++) {
+        vec4 p = pulseAt(i);
+        if (p.y < 2.0) v = max(v, p.z * exp(-beatDecay * p.y) * panGain(p.x, X));
+    }
+    return v;
+}
+
+// destellos redondos que nacen y mueren en sitios distintos, sin rejilla visible
+float sparkle(float X, float seed) {
+    float v = 0.0;
+    for (int k = 0; k < 9; k++) {
+        float q = time * (1.1 + 0.13 * float(k)) + float(k) * 0.37, born = floor(q);
+        float at = hash1(born * 3.1 + float(k) * 17.0 + seed);
+        v += bell((X - at) / 0.014) * sin(PI * (q - born));
+    }
+    return v;
+}
+
+struct Light { vec3 num; float tot; float surge; float reach; };
+
+void add(inout Light l, vec3 colour, float amount) { l.num += colour * amount; l.tot += amount; }
+
+// ondas que nacen donde sonó el golpe y cruzan los monitores
+void shockwaves(inout Light l, int mode, float X, float speed, float width) {
+    for (int i = 0; i < 8; i++) {
+        vec4 p = pulseAt(i);
+        if (p.y > 2.0) continue;
+        float front = bell((abs(X - p.x) - p.y * speed) / width) * exp(-3.0 * p.y) * p.z;
+        add(l, tint(mode, p.w), front);
+    }
+}
+
+// edge: 0 arriba, 1 derecha, 2 abajo, 3 izquierda.  u: vuelta del monitor 0..1
+// X: 0..1 en todo el escritorio.  Y: 0 arriba, 1 abajo.  M: 0..1 en su monitor.
+Light lightAt(int mode, int edge, float u, float X, float Y, float M) {
+    Light l = Light(vec3(0.0), 0.0, 0.0, -1.0);
+    vec3 s = soundAt(X);
+    float hit = hitAt(X);
+    float rise = 1.0 - Y;
+    bool bottom = edge == 2, top = edge == 0, flank = edge == 1 || edge == 3;
+
+#if MODE == 0
+    {                                    // arcoíris
+        add(l, tint(0, u - 0.07 * travel), 1.0);
+    }
+#elif MODE == 1
+    {                             // cometa
+        float v = u - 0.30 * travel;
+        float tail = fract(-v);
+        float glow = max(exp(-pow(tail / 0.55, 1.4)) * 0.9 * (1.0 - smoothstep(0.9, 1.0, tail)) + 0.10, bell(ringDist(v) / 0.035));
+        add(l, tint(1, min(tail, (1.0 - tail) * 8.0)), glow);
+    }
+#elif MODE == 2
+    {                             // gemelos
+        float v = u + 0.22 * travel;
+        float d = min(ringDist(v), ringDist(v - 0.5));
+        add(l, tint(2, d * 4.0), bell(d / 0.11) * 0.88 + 0.12);
+    }
+#elif MODE == 3
+    {                             // respiración
+        float swell = 0.5 + 0.5 * cos(2.0 * PI * 3.0 * (u - 0.05 * travel));
+        add(l, tint(3, swell), 0.30 + 0.70 * swell);
+    }
+#elif MODE == 4
+    {                             // drop: 12 láseres
+        float pos = fract(u - 0.40 * travel) * 12.0, f = fract(pos);
+        float level = 0.55 + 0.45 * sin(floor(pos) * 2.4);
+        add(l, tint(4, 0.5 + 0.5 * cos(PI * (pos - 0.5))), 0.08 + 0.92 * level * bell((f - 0.5) / 0.11));
+    }
+#elif MODE == 5
+    {                             // escenario
+        add(l, tint(5, 0.0), 0.06);
+        shockwaves(l, 5, X, 1.2, 0.06);
+        float meter = 0.6 * smoothstep(-0.10, 0.12, 0.95 * s.x - rise);
+        add(l, tint(5, 0.5 * rise), meter);
+        float spark = sparkle(X, 1.0) * s.z * pow(rise, 4.0);
+        add(l, vec3(1.0), spark);
+        l.surge = s.x;
+    }
+#elif MODE == 6
+    {                             // arena: cada monitor un parlante
+        vec3 own = soundAt(monitorPan);
+        float cone = hitAt(monitorPan);
+        add(l, tint(6, 0.0), 0.05);
+        shockwaves(l, 6, X, 1.6, 0.055);
+        float meter = 0.7 * smoothstep(-0.10, 0.12, 0.95 * own.x - rise) + cone;
+        add(l, tint(6, 0.15 + 0.7 * monitorPan), meter);
+        for (int k = 0; k < 5; k++) {
+            float beam = 0.5 + 0.5 * sin(time * (0.7 + 0.29 * float(k)) + 2.4 * float(k));
+            add(l, tint(6, fract(0.25 * float(k))), bell((X - beam) / 0.016) * (0.15 + 0.6 * s.z + 0.3 * s.y));
+        }
+        l.surge = max(cone, own.x);
+    }
+#elif MODE == 7
+    {                             // escáner
+        float turn = mod(sweep, 2.0 * PI), seen = acos(clamp(1.0 - 2.0 * X, -1.0, 1.0));
+        float since = min(mod(turn - seen, 2.0 * PI), mod(turn + seen, 2.0 * PI));
+        float beam = bell((X - 0.5 + 0.5 * cos(turn)) / (0.03 * (1.0 + hit)));
+        float trail = max(beam, exp(-1.9 * since) * smoothstep(0.0, 0.2, since));
+        add(l, tint(7, 1.0 - trail), 0.04 + trail);
+        add(l, vec3(1.0), beam * hit);
+        l.surge = beam * (0.3 + 0.7 * max(s.x, hit));
+    }
+#elif MODE == 8
+    {                             // ecualizador
+        float pos = X * bars, f = fract(pos) - 0.5, id = floor(pos);
+        float band = abs((id + 0.5) / bars - 0.5) * 2.0;
+        float level = band < 0.5 ? mix(s.x, s.y, band * 2.0) : mix(s.y, s.z, band * 2.0 - 1.0);
+        float h = sat(level * (0.55 + 0.6 * drift(id * 0.37, time * 3.0, 1.0, 0.0)) + 0.35 * hit * (1.0 - band));
+        float cap = (1.0 - smoothstep(0.20, 0.48, abs(f)));               // barra de luz, sin filo
+        float vu = 0.7 * smoothstep(-0.08, 0.10, 0.9 * max(s.x, s.y) - rise);
+        if (bottom) { add(l, tint(8, h), 0.05 + (0.15 + 0.85 * h) * cap); l.surge = h * cap; l.reach = 0.06 + 0.94 * h * cap; }
+        else if (flank) { add(l, tint(8, rise), 0.04 + vu); l.surge = 0.5 * vu; }
+        else add(l, tint(8, 1.0), 0.03 + 0.7 * s.z * sparkle(X, 3.0));
+    }
+#elif MODE == 9
+    {                             // lluvia
+        float lane = monitorIndex * 2.0 + (edge == 1 ? 1.0 : 0.0);
+        add(l, tint(9, 0.5), top ? 0.06 + 0.18 * drift(X, time, 2.0, 0.0) + 0.4 * hit : 0.03);
+        for (int k = 0; k < 6; k++) {
+            float seed = lane * 7.0 + float(k), run = time * (0.45 + 0.35 * hash1(seed)) + hash1(seed + 50.0);
+            float y = fract(run) * 1.9, tone = hash1(seed + floor(run) * 13.0);
+            if (flank) {
+                float behind = y - Y;
+                add(l, tint(9, tone), bell(behind / 0.025) + 0.6 * exp(-max(behind, 0.0) / 0.12) * smoothstep(-0.02, 0.02, behind));
+            } else if (bottom) {                        // salpica desde la esquina donde cayó
+                for (int c = 0; c < 2; c++) {
+                    float sd = (monitorIndex * 2.0 + float(c)) * 7.0 + float(k);
+                    float rn = time * (0.45 + 0.35 * hash1(sd)) + hash1(sd + 50.0);
+                    float age = max(0.0, fract(rn) * 1.9 - 1.0);
+                    float from = c == 0 ? M : 1.0 - M;
+                    add(l, tint(9, hash1(sd + floor(rn) * 13.0)), bell((from - age * 0.5) / 0.02) * exp(-5.0 * age) * smoothstep(0.0, 0.05, age));
+                }
+            }
+        }
+        l.surge = 0.5 * sat(l.tot);
+    }
+#elif MODE == 10
+    {                            // fuego
+        float heat = min(1.3, 0.45 + 0.5 * s.x + 0.4 * hit);
+        float tongue = pow(drift(X, 3.0 * time, 12.0, 0.0), 1.5);
+        float flame = smoothstep(0.0, 1.0, sat((heat * (0.35 + 0.5 * drift(Y + 5.0 * X, 4.0 * time, 1.2, 0.0)) - rise) / 0.45));
+        if (bottom) { add(l, tint(10, 0.35 + 0.65 * sat(heat) * tongue), 0.5 + 0.5 * tongue); l.surge = sat(heat) * tongue; l.reach = 0.2 + 0.8 * sat(heat) * tongue; }
+        else { add(l, tint(10, 0.35 * flame), 0.03 + flame); l.surge = 0.4 * heat * flame; }
+    }
+#elif MODE == 11
+    {                            // tormenta
+        float cloud = 0.06 + 0.14 * drift(X + 0.3 * Y, time * 0.6, 3.0, 0.0);
+        add(l, tint(11, 0.3), cloud);
+        for (int i = 0; i < 8; i++) {
+            vec4 p = pulseAt(i);
+            if (p.y > 2.0) continue;
+            float flicker = exp(-18.0 * p.y) + 0.8 * bell((p.y - 0.17) / 0.05) + 0.35 * exp(-4.0 * p.y);
+            float where = p.x + 0.35 * (p.w - 0.5);
+            float jag = 0.35 + 0.65 * drift(X + Y, p.w * 40.0, 12.0, p.w * 9.0);
+            float bolt = bell((X - where) / 0.09) * jag * flicker * p.z;
+            add(l, mix(tint(11, 1.0), vec3(1.0), 0.6), bolt);
+            add(l, tint(11, 0.5), 0.35 * bell((X - where) / 0.25) * flicker * p.z);
+            l.surge = max(l.surge, sat(bolt));
+        }
+    }
+#elif MODE == 12
+    {                            // sirena
+        float half_ = smoothstep(0.30, 0.70, M);
+        if (mod(monitorIndex, 2.0) > 0.5) half_ = 1.0 - half_;
+        float c = fract(siren);
+        float a = smoothstep(0.0, 0.03, c) * (1.0 - smoothstep(0.11, 0.15, c)) + smoothstep(0.20, 0.23, c) * (1.0 - smoothstep(0.31, 0.35, c));
+        float d = fract(c + 0.5);
+        float b = smoothstep(0.0, 0.03, d) * (1.0 - smoothstep(0.11, 0.15, d)) + smoothstep(0.20, 0.23, d) * (1.0 - smoothstep(0.31, 0.35, d));
+        float on = max(mix(a, b, half_), 0.6 * hit);
+        add(l, tint(12, half_), 0.15 + on);
+        l.surge = on * (0.4 + 0.6 * s.x);
+    }
+#else
+    {                                                   // aurora
+        float curtain = pow(drift(X, time * 0.5, 4.0, 0.0), 2.0);
+        float hang = exp(-4.0 * Y) * (1.0 - smoothstep(0.7, 1.0, Y));
+        add(l, tint(13, drift(X, 0.3 * time, 1.5, 2.0)), 0.02 + (0.25 + 0.75 * curtain) * hang * (0.8 + 0.3 * s.y + 0.4 * hit));
+        l.surge = 0.3 * curtain * hang;
+        if (top) l.reach = 0.25 + 0.75 * curtain;
+    }
+#endif
+
+    if (music > 0.0 && mode != 5 && mode != 6) {        // el pulso común de la música
+        float punch = max(s.x, hit);
+        l.surge = max(l.surge, punch * music);
+        float dim = mix(1.0, beatFloor + (1.0 - beatFloor) * max(punch, s.y), music);
+        l.num *= dim; l.tot *= dim;
+    }
+    return l;
+}
+
+// luz premultiplicada de UN borde a distancia d
+vec4 shine(Light l, float d) {
+    float surge = sat(l.surge);
+    float reach = l.reach < 0.0 ? mix(thickness, surgeThickness, surge) : max(0.05, l.reach) * surgeThickness;
+    float t = sat(1.0 - d / reach);
+    float a = pow(t, falloff) * mix(peak, 1.0, surge) * min(l.tot, 1.0);
+    vec3 col = l.num / max(l.tot, 1e-4);
+    col = mix(col, vec3(1.0), whiteHot * surge * surge * pow(t, 6.0));
+    return vec4(col, a);
+}
+
+// p: posición en píxeles reales dentro del monitor. Da color premultiplicado.
+vec4 glowAt(vec2 p) {
+    float W = monitor.z, H = monitor.w, loop = 2.0 * (W + H);
+    bool left = p.x < 0.5 * W, upper = p.y < 0.5 * H;
+    float dv = left ? p.x : W - p.x, dh = upper ? p.y : H - p.y;
+    float deep = surgeThickness;
+    float X = (monitor.x + p.x - desk.x) / desk.z;
+    float Xv = (monitor.x + (left ? 0.0 : W) - desk.x) / desk.z;
+    float uh = (upper ? p.x : 2.0 * W + H - p.x) / loop + monitorIndex * 0.31;
+    float uv = (left ? loop - p.y : W + p.y) / loop + monitorIndex * 0.31;
+    if (dh >= deep && dv >= deep) return vec4(0.0);     // centro de la pantalla: nada que dibujar
+    vec4 h = vec4(0.0), v = vec4(0.0);
+    if (dh < deep) h = shine(lightAt(MODE, upper ? 0 : 2, uh, X, upper ? 0.0 : 1.0, p.x / W), dh);
+    if (dv < deep) v = shine(lightAt(MODE, left ? 3 : 1, uv, Xv, p.y / H, left ? 0.0 : 1.0), dv);
+    // dos luces que se suman: en la esquina se funden, sin diagonal ni corte
+    float a = h.a + v.a - h.a * v.a;
+    vec3 col = (h.rgb * h.a + v.rgb * v.a) / max(h.a + v.a, 1e-5);
+    return vec4(col * a, a) * glowOpacity;
+}
+
+// ruido de medio nivel: borra las bandas del degradado de 8 bits
+float dither(vec2 f) { return (fract(52.9829189 * fract(dot(f, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; }
+// ===== FIN CORE =====
+
+</script>
+<script id="legacy" type="x-shader/glsl">
+// Réplica del motor actual (build_maps + ring_index + paint_table), solo para comparar
+vec4 oldAt(vec2 p){
+  float W=monitor.z,H=monitor.w,t=surgeThickness,side_=H-2.0*t,per=2.0*(W+side_);
+  float d,arc;int e;vec2 q=floor(p);
+  if(q.y<t){arc=q.x;d=min(q.y,min(q.x,W-1.0-q.x));}
+  else if(q.y>=H-t){arc=W+side_+W-1.0-q.x;d=min(H-1.0-q.y,min(q.x,W-1.0-q.x));}
+  else if(q.x>=W-t){arc=W+q.y-t;d=W-1.0-q.x;}
+  else if(q.x<t){arc=2.0*W+side_+side_-1.0-(q.y-t);d=q.x;}
+  else return vec4(0.0);
+  float u=floor((monitorIndex*per+arc)/(per*monitorCount)*512.0)/512.0;
+  float a0=u*per*monitorCount-monitorIndex*per,xx,yy;
+  if(a0<W){xx=a0;yy=0.0;e=0;}else if(a0<W+side_){xx=W;yy=(t+a0-W)/H;e=1;}
+  else if(a0<2.0*W+side_){xx=2.0*W+side_-a0;yy=1.0;e=2;}else{xx=0.0;yy=(t+side_-(a0-2.0*W-side_))/H;e=3;}
+  float X=(monitor.x+xx-desk.x)/desk.z;
+  vec4 s=shine(lightAt(MODE,e,u,X,yy,xx/W),d);
+  return vec4(s.rgb*s.a,s.a)*glowOpacity;
+}
+</script>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const MODES=[['rainbow','Arcoíris','El espectro recorre el borde'],['comet','Cometa','Una cabeza brillante y su estela'],['twin','Gemelos','Dos destellos opuestos'],['breathe','Respiración','Tres ondas suaves'],['drop','Drop','Láseres de festival'],['stage','Escenario','Cada golpe nace donde suena'],['arena','Arena','Cada monitor es un parlante'],['scanner','Escáner','Barre de monitor a monitor'],['eq','Ecualizador','Barras en el borde inferior'],['rain','Lluvia','Gotas que salpican abajo'],['fire','Fuego','Llamas desde abajo'],['storm','Tormenta','Relámpagos en cada golpe'],['siren','Sirena','Luces que alternan'],['aurora','Aurora','Cortinas tranquilas']];
+const PAL={Neón:['#ff2bd6','#00f0ff','#7a2bff'],Aurora:['#00ffa3','#00b3ff','#8a5cff'],Atardecer:['#ff5f6d','#ffc371','#ff2e97'],Océano:['#00c6ff','#0072ff','#00ffd5'],Fuego:['#ff2a00','#ff8a00','#ffd000'],Hielo:['#e0f7ff','#7dd3fc','#a78bfa'],Rave:['#00f0ff','#b000ff','#ff0080'],'Main Stage':['#00e5ff','#2962ff','#d500f9','#ff1744','#ffd600'],Arena:['#00e5ff','#ff00aa','#7c00ff','#ffb300'],Policía:['#ff1744','#2962ff'],Tormenta:['#1a237e','#7c4dff','#e0f7ff'],Boreal:['#00ff9d','#00e5ff','#b388ff']};
+const DEF={MODES_ON:['rainbow','comet','twin','breathe'],COLOUR_MODE:'spectrum',PALETTE:['#00e5ff','#7c4dff','#ff4081'],SPEED:1,PEAK_ALPHA:.85,THICKNESS:90,FALLOFF:2.4,SATURATION:.8,FADE_SECONDS:.35,SURGE_THICKNESS:150,WHITE_HOT:.55,BEAT_FLOOR:.3,KICK_JUMP:.035,BEAT_SPEED:2.5,TREBLE_SPEED:1.5,STEREO:.8,BEAT_SENSITIVITY:1.8,BEAT_DECAY:5,ATTACK:.012,RELEASE:.16,MUSIC_HOLD:3,MUSIC_RMS_ON:.008,SCREEN_FLASH:.8};
+const p=(n,m,o)=>({COLOUR_MODE:'palette',PALETTE:PAL[n],MODES_ON:m,...o});
+const STYLES=[['Siri','El original','calma',{}],['Neón','Vivo y nítido','calma',p('Neón',['comet','twin'],{SPEED:1.4,PEAK_ALPHA:1,THICKNESS:70,FALLOFF:3.2})],['Aurora','Lento y envolvente','calma',p('Aurora',['rainbow','breathe'],{SPEED:.6,PEAK_ALPHA:.8,THICKNESS:130,FALLOFF:1.8,SURGE_THICKNESS:180})],['Fuego','Cálido e intenso','calma',p('Fuego',['comet','twin'],{SPEED:1.2,PEAK_ALPHA:.9,THICKNESS:100,FALLOFF:2.2})],['Minimal','Blanco y discreto','calma',{COLOUR_MODE:'single',PALETTE:['#ffffff'],MODES_ON:['breathe'],SPEED:.8,PEAK_ALPHA:.45,THICKNESS:50,FALLOFF:3,WHITE_HOT:.2}],['Boreal','Cortinas suaves para trabajar','calma',p('Boreal',['aurora'],{SPEED:.8,PEAK_ALPHA:.7,THICKNESS:120,FALLOFF:1.8})],['Fiesta','Máxima reacción a la música','musica',{SATURATION:1,SPEED:1.6,PEAK_ALPHA:1,THICKNESS:80,FALLOFF:2.2,SURGE_THICKNESS:200,WHITE_HOT:.8,BEAT_FLOOR:.15}],['Drop','Láseres que saltan en cada golpe','musica',p('Rave',['drop'],{SPEED:1.3,PEAK_ALPHA:1,THICKNESS:60,FALLOFF:3.5,SURGE_THICKNESS:220,WHITE_HOT:.9,BEAT_FLOOR:.08})],['Festival en vivo','Colores del show que ves','musica',{COLOUR_MODE:'screen',MODES_ON:['stage','drop'],PEAK_ALPHA:1,THICKNESS:70,FALLOFF:2.8,SURGE_THICKNESS:220,WHITE_HOT:.75}],['Main Stage','Escenario de festival','musica',p('Main Stage',['stage'],{PEAK_ALPHA:1,THICKNESS:70,FALLOFF:2.8,SURGE_THICKNESS:200,WHITE_HOT:.6})],['Arena','Láseres y golpes en estéreo','musica',p('Arena',['arena'],{PEAK_ALPHA:1,THICKNESS:60,SURGE_THICKNESS:240,WHITE_HOT:.85,STEREO:1})],['Ecualizador','Barras al ritmo abajo','musica',{MODES_ON:['eq'],SATURATION:1,PEAK_ALPHA:1,THICKNESS:80,SURGE_THICKNESS:200}],['KITT','Escáner rojo','escena',{MODES_ON:['scanner'],SATURATION:1,PEAK_ALPHA:1,THICKNESS:60,FALLOFF:3}],['Lluvia','Gotas por los costados','escena',p('Océano',['rain'],{PEAK_ALPHA:.9,THICKNESS:60,FALLOFF:2.8})],['Fogata','Llamas que suben','escena',p('Fuego',['fire'],{PEAK_ALPHA:1,THICKNESS:90,FALLOFF:2,WHITE_HOT:.5})],['Tormenta','Relámpagos en cada golpe','escena',p('Tormenta',['storm'],{PEAK_ALPHA:1,THICKNESS:70,FALLOFF:2.6,WHITE_HOT:.9,SURGE_THICKNESS:220})],['Patrulla','Luces de policía','escena',p('Policía',['siren'],{PEAK_ALPHA:1,THICKNESS:60,FALLOFF:3})]];
+const SCREEN=['#1fb6ff','#7b4dff','#ff3fa4','#ffb02e'];
+let cfg=structuredClone({...DEF,...STYLES[9][3]}),tab='estilos',filter='todos',music=true,on=true,live=false,count=3,paused=matchMedia('(prefers-reduced-motion:reduce)').matches,picked='Main Stage',mine=[['GG','Guardado por ti','mios',{...DEF,...STYLES[9][3],THICKNESS:47,SURGE_THICKNESS:52}]],test=null;
+
+/* ---------- WebGL: el mismo core que usará Qt ---------- */
+const VEC4=['view','monitor','desk','c0','c1','c2','c3','c4','c5','p0','p1','p2','p3','p4','p5','p6','p7','bandsL','bandsR','res'];
+const FLOAT=['monitorIndex','monitorCount','monitorPan','paletteCount','spectrum','saturation','time','travel','sweep','siren','thickness','surgeThickness','falloff','peak','whiteHot','beatFloor','beatDecay','stereo','music','bars','glowOpacity'];
+const head=m=>'#version 300 es\n#define MODE '+m+'\nprecision highp float;precision highp int;out vec4 fragColor;\n'+VEC4.map(n=>`uniform vec4 ${n};`).join('')+FLOAT.map(n=>`uniform float ${n};`).join('')+'\n';
+const tail=old=>'\nvoid main(){vec2 f=gl_FragCoord.xy-res.xy;vec2 p=view.xy+vec2(f.x,res.w-f.y)/res.zw*view.zw;vec4 c='+(old?'oldAt(p);':'glowAt(p);if(c.a>0.0)c=clamp(c+dither(gl_FragCoord.xy),0.0,1.0);')+'fragColor=vec4(min(c.rgb,c.a),c.a);}';
+/* UN solo contexto para toda la página. Cada animación se compila cuando hace falta, en segundo plano. */
+function engine(cv){const gl=cv.getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:false,depth:false,powerPreference:'low-power'});if(!gl)return null;
+ const par=gl.getExtension('KHR_parallel_shader_compile'),info=gl.getExtension('WEBGL_debug_renderer_info'),name=info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):'',progs={};
+ const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o};
+ const vs=sh(gl.VERTEX_SHADER,'#version 300 es\nvoid main(){gl_Position=vec4(vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.0-1.0,0,1);}');
+ const get=(m,old,wait)=>{const k=m+(old?'o':'');let q=progs[k];
+  if(!q){const p=gl.createProgram();gl.attachShader(p,vs);const f=sh(gl.FRAGMENT_SHADER,head(m)+$('#core').textContent+(old?$('#legacy').textContent:'')+tail(old));gl.attachShader(p,f);gl.linkProgram(p);q=progs[k]={p,f}}
+  if(!q.loc){if(par&&!wait&&!gl.getProgramParameter(q.p,par.COMPLETION_STATUS_KHR))return null;
+   if(!gl.getProgramParameter(q.p,gl.LINK_STATUS))throw Error(gl.getShaderInfoLog(q.f)||gl.getProgramInfoLog(q.p));q.loc={};[...VEC4,...FLOAT].forEach(n=>q.loc[n]=gl.getUniformLocation(q.p,n))}return q};
+ gl.enable(gl.BLEND);gl.blendFunc(gl.ONE_MINUS_DST_ALPHA,gl.ONE);
+ return{gl,cv,name,soft:/swiftshader|basic render|llvmpipe|software/i.test(name),
+  clear(){gl.disable(gl.SCISSOR_TEST);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT)},
+  // devuelve false si alguna animación aún se está compilando
+  draw(u,x,y,w,h,wait){let ok=true;gl.enable(gl.SCISSOR_TEST);gl.viewport(x,y,w,h);gl.scissor(x,y,w,h);u.res=[x,y,w,h];
+   for(const m of u.modes){const q=get(m,u.oldEngine,wait);if(!q){ok=false;continue}gl.useProgram(q.p);for(const n of VEC4)if(u[n]&&q.loc[n])gl.uniform4fv(q.loc[n],u[n]);for(const n of FLOAT)if(q.loc[n])gl.uniform1f(q.loc[n],u[n]||0);gl.drawArrays(gl.TRIANGLES,0,3)}return ok}}}
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).concat(1);
+const stops=c=>c.COLOUR_MODE==='screen'?SCREEN:c.COLOUR_MODE==='single'?c.PALETTE.slice(0,1):c.PALETTE;
+
+/* ---------- canción simulada: bombo al centro, platillos y sinte paneados ---------- */
+const S={time:20,travel:0,sweep:1,siren:0,L:[0,0,0],R:[0,0,0],pan:[.5,.5,.5],pulses:[],beat:0,step:-1};
+const hit=(pan,z)=>{S.pulses=[{pan,age:0,z,tone:(S.step*.382+9)%1},...S.pulses].slice(0,8)};
+function advance(dt){
+ S.time+=dt;S.beat+=dt*124/60*2;const st=Math.floor(S.beat),f=S.beat-st;
+ for(const q of S.pulses)q.age+=dt;
+ const lvl=[0,0,0];
+ if(test!==null){S.pan=[test,test,test];lvl[1]=.8;lvl[0]=.7*Math.exp(-2*f);if(st!==S.step){S.step=st;if(st%2===0)hit(test,1)}}
+ else{const bar=st%16;S.pan=[.5,.5+.42*Math.sin(S.time*.9),st%2?.06:.94];
+  lvl[0]=(st%2?.25:1)*Math.exp(-3.2*f);lvl[1]=.35+.35*Math.abs(Math.sin(S.time*1.3));lvl[2]=.75*Math.exp(-3.5*f);
+  if(st!==S.step){S.step=st;if(st%2===0)hit(.5,1);else if(bar%4===3)hit(bar<8?.04:.96,.75)}}
+ for(let b=0;b<3;b++){const q=2*S.pan[b]-1,e=q*cfg.STEREO;for(const[k,v]of[['L',Math.min(1,1-e)],['R',Math.min(1,1+e)]]){const t=music||test!==null?lvl[b]*v:0;S[k][b]+=(t-S[k][b])*(1-Math.exp(-dt/(t>S[k][b]?.012:.14)))}}
+ const bs=Math.max(S.L[0],S.R[0]),mus=music||test!==null?1:0;
+ S.travel=(S.travel+dt*cfg.SPEED*(1+mus*(.5*cfg.BEAT_SPEED*bs+.4*cfg.TREBLE_SPEED*S.L[2])))%100;S.sweep+=dt*(1.1+mus*(1.2+1.5*bs));S.siren+=dt*(1.2+mus*.6)}
+
+const MW=1920,MH=1080;
+function uniforms(c,i,n,extra){const st=stops(c),mus=music||test!==null?1:0,u={monitor:[i*MW,0,MW,MH],desk:[0,0,n*MW,MH],view:[0,0,MW,MH],monitorIndex:i,monitorCount:n,monitorPan:n>1?i/(n-1):.5,modes:MODES.flatMap((m,k)=>c.MODES_ON.includes(m[0])?[k]:[]),paletteCount:st.length,spectrum:c.COLOUR_MODE==='spectrum'?1:0,saturation:c.SATURATION,time:S.time,travel:S.travel,sweep:S.sweep,siren:S.siren,thickness:c.THICKNESS,surgeThickness:Math.max(c.SURGE_THICKNESS,c.THICKNESS),falloff:c.FALLOFF,peak:c.PEAK_ALPHA,whiteHot:c.WHITE_HOT,beatFloor:c.BEAT_FLOOR,beatDecay:c.BEAT_DECAY,stereo:c.STEREO,music:mus,bars:n*12,glowOpacity:1,bandsL:[...S.L,0],bandsR:[...S.R,0]};
+ for(let k=0;k<6;k++)u['c'+k]=rgb(st[k%st.length]);
+ for(let k=0;k<8;k++){const q=S.pulses[k];u['p'+k]=q?[q.pan,q.age,q.z*(mus||.6),q.tone]:[.5,99,0,0]}
+ return Object.assign(u,extra)}
+let G=null,ratio=1,lensSeen=false,queue=[];
+try{G=engine(document.createElement('canvas'))}catch(e){console.error(e)}
+const fit=(w,h)=>{if(G.cv.width<w)G.cv.width=w;if(G.cv.height<h)G.cv.height=h;G.clear()};
+const blit=(cv)=>{const x=cv.getContext('2d');x.clearRect(0,0,cv.width,cv.height);x.drawImage(G.cv,0,G.cv.height-cv.height,cv.width,cv.height,0,0,cv.width,cv.height)};
+let boxes=[],lensMode='rainbow';
+function layout(){const d=$('#desk'),w=d.clientWidth,h=d.clientHeight,gap=10,k=Math.min((w-gap*(count-1))/(count*MW),(h-46)/MH,.42),bw=MW*k,bh=MH*k,x0=(w-bw*count-gap*(count-1))/2,y0=(h-bh)/2+4,r=ratio,cv=$('#gl');
+ cv.width=w*r;cv.height=h*r;boxes=[...Array(count)].map((_,i)=>[x0+i*(bw+gap),y0,bw,bh]);$$('#desk span').forEach(e=>e.remove());
+ boxes.forEach((b,i)=>{const s=document.createElement('span');s.textContent=count>1?'Pantalla '+(i+1):'';s.style.cssText=`left:${b[0]}px;top:${b[1]}px;width:${b[2]}px;height:${b[3]}px`;d.prepend(s)});$('#field').style.maxWidth=Math.max(300,bw*count+150)+'px'}
+function paint(){let ok=true;if(G){const cv=$('#gl'),r=cv.width/$('#desk').clientWidth;fit(cv.width,cv.height);
+ if(on)boxes.forEach((b,i)=>{ok=G.draw(uniforms(zoomed(cfg,1.7),i,count),Math.round(b[0]*r),Math.round(cv.height-(b[1]+b[3])*r),Math.round(b[2]*r),Math.round(b[3]*r))&&ok});
+ if(ok)blit(cv);
+ if(lensSeen)for(const[k,id]of[[1,'#old'],[0,'#neu']]){const c=$(id),i=count>1?1:0;fit(c.width,c.height);if(G.draw(uniforms({...DEF,SATURATION:1,PEAK_ALPHA:1,FALLOFF:1.8,THICKNESS:130,MODES_ON:[lensMode]},i,count,{music:lensMode==='stage'?1:0,view:[0,0,448,280],oldEngine:k}),0,0,c.width,c.height))blit(c);else ok=false}}
+ const ax=$$('.axis i'),w=$('.axis').clientWidth,cs=['#FF6B57','#FFD166','#59D8FF'];ax.forEach((e,b)=>{const l=Math.max(S.L[b],S.R[b]),p=.5+(S.pan[b]-.5)*cfg.STEREO;e.style.background=cs[b];e.style.transform=`translateX(${(p-.5)*w}px) scale(${.35+.75*l})`;e.style.opacity=music||test!==null?.35+.65*l:0});return ok}
+const zoomed=(c,k)=>({...c,THICKNESS:c.THICKNESS*k,SURGE_THICKNESS:c.SURGE_THICKNESS*k});
+function thumb(cv,c){if(!G)return true;fit(cv.width,cv.height);if(!G.draw(uniforms(zoomed(c,2.6),0,1,{bars:14}),0,0,cv.width,cv.height))return false;blit(cv);return true}
+const full=v=>({...DEF,...v});
+const thumbs=()=>$$('[data-style] canvas,[data-mode] canvas');
+const cfgOf=t=>t.dataset.style?full(all().find(s=>s[0]===t.dataset.style)[3]):{...cfg,MODES_ON:[t.dataset.mode]};
+const all=()=>[...STYLES,...mine];
+
+/* ---------- interfaz ---------- */
+const FIELDS={SPEED:['Velocidad','',0,3,.05,v=>'×'+v.toFixed(2)],PEAK_ALPHA:['Intensidad','Opacidad junto al borde',.1,1,.01,'%'],THICKNESS:['Grosor','Cuánto entra la luz en la pantalla',20,200,1,'px'],FALLOFF:['Concentración','Alto: pegado al borde. Bajo: más difuso',.8,5,.1,v=>v.toFixed(1)],FADE_SECONDS:['Fundido','Tiempo para aparecer y desaparecer',.05,2,.05,v=>v.toFixed(2)+' s'],SATURATION:['Saturación','De tonos pastel a colores intensos',0,1,.01,'%'],SCREEN_FLASH:['Destellos del video','Los flashes de la imagen encienden el borde',0,1,.01,'%'],STEREO:['Separación estéreo','En 0 todas las pantallas reaccionan igual. Al máximo, cada lado sigue solo su canal',0,1,.01,'%'],SURGE_THICKNESS:['Profundidad del golpe','Hasta dónde empujan los graves',40,300,1,'px'],WHITE_HOT:['Núcleo blanco','Cuánto se blanquea el borde con los graves',0,1,.01,'%'],BEAT_FLOOR:['Brillo entre golpes','Qué tan tenue queda entre uno y otro',0,1,.01,'%'],KICK_JUMP:['Latigazo','Salto del patrón en cada golpe',0,.15,.005,v=>(v*100).toFixed(1)+' %'],BEAT_SPEED:['Aceleración en el golpe','Impulso extra de velocidad',0,6,.1,v=>'×'+v.toFixed(1)],TREBLE_SPEED:['Brillo de agudos','Los platillos aceleran el patrón',0,4,.1,v=>'×'+v.toFixed(1)],BEAT_SENSITIVITY:['Exigencia del golpe','Alto: solo cuentan los golpes fuertes',1.1,4,.1,v=>'×'+v.toFixed(1)],BEAT_DECAY:['Caída del golpe','Qué tan rápido se apaga',1,15,.5,v=>v.toFixed(1)+' /s'],ATTACK:['Ataque','Tiempo para subir',.002,.1,.002,v=>Math.round(v*1000)+' ms'],RELEASE:['Liberación','Tiempo para bajar',.03,1,.01,v=>Math.round(v*1000)+' ms'],MUSIC_RMS_ON:['Umbral de sonido','Volumen mínimo que cuenta como música',.001,.05,.001,v=>v.toFixed(3)],MUSIC_HOLD:['Espera tras el silencio','Cuánto sigue encendido cuando la música para',.5,10,.5,v=>v.toFixed(1)+' s']};
+const fmt=(k,v)=>{const f=FIELDS[k][5];return f==='%'?Math.round(v*100)+' %':f==='px'?Math.round(v)+' px':f(v)};
+const slider=k=>{const[t,h,a,b,s]=FIELDS[k];return`<div class="row"><label for="f-${k}">${t}</label><output id="o-${k}">${fmt(k,cfg[k])}</output><input type="range" id="f-${k}" data-k="${k}" min="${a}" max="${b}" step="${s}" value="${cfg[k]}" style="--v:${(cfg[k]-a)/(b-a)*100}%">${h?`<span class="hint">${h}</span>`:''}</div>`};
+const seg=(id,opts,val)=>opts.map(([v,t])=>`<button data-${id}="${v}" aria-pressed="${String(v)===String(val)}">${t}</button>`).join('');
+const toggle=(id,t,h,v)=>`<div class="row c"><b id="t-${id}">${t}</b><span class="hint">${h}</span><button class="sw" role="switch" aria-checked="${v}" aria-labelledby="t-${id}" data-t="${id}"></button></div>`;
+const esc=s=>s.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const tile=s=>`<button class="tile" data-style="${esc(s[0])}" aria-pressed="${picked===s[0]}"><canvas width="256" height="144" aria-hidden="true"></canvas><b>${esc(s[0])}</b><small>${s[1]}</small></button>`;
+const TABS={estilos:['Estilos',()=>`<div class="head"><div class="seg" role="group" aria-label="Filtrar">${seg('filter',[['todos','Todos'],['calma','Para trabajar'],['musica','Para música'],['escena','Escenas'],['mios','Míos']],filter)}</div><p></p>${mine.some(s=>s[0]===picked)?'<button class="btn q" data-act="del">Eliminar «'+esc(picked)+'»</button>':''}<button class="btn" data-act="save">Guardar como estilo</button></div><div class="grid">${all().filter(s=>filter==='todos'||s[2]===filter).map(tile).join('')}</div>`],
+animacion:['Animación',()=>`<div class="head"><p>Las encendidas se ven a la vez: su luz se suma en el borde. Toca una miniatura para usar solo esa.</p></div><div class="grid">${MODES.map(m=>`<div class="mode ${cfg.MODES_ON.includes(m[0])?'on':''}"><button class="tile" data-mode="${m[0]}" aria-label="Usar solo ${m[1]}"><canvas width="256" height="144" aria-hidden="true"></canvas><b>${m[1]}</b><small>${m[2]}</small></button><button class="sw" role="switch" aria-label="${m[1]}" aria-checked="${cfg.MODES_ON.includes(m[0])}" data-m="${m[0]}"></button></div>`).join('')}</div><div class="cols" style="margin-top:24px">${slider('SPEED')}</div>`],
+color:['Color',()=>`<div class="head"><div class="seg" role="group" aria-label="Origen del color">${seg('colour',[['spectrum','Espectro'],['single','Un color'],['palette','Combinación'],['screen','De la pantalla']],cfg.COLOUR_MODE)}</div></div>`+({spectrum:()=>`<p class="hint">Cada animación usa sus propios tonos.</p><div class="cols">${slider('SATURATION')}</div>`,single:()=>`<div class="chips"><input type="color" id="c-0" data-c="0" aria-label="Color" value="${cfg.PALETTE[0]}"></div>`,palette:()=>`<div class="chips">${cfg.PALETTE.map((c,i)=>`<input type="color" id="c-${i}" data-c="${i}" aria-label="Color ${i+1}" value="${c}">`).join('')}${cfg.PALETTE.length<6?'<button data-act="addc" aria-label="Añadir color">+</button>':''}${cfg.PALETTE.length>1?'<button data-act="delc" aria-label="Quitar el último color">−</button>':''}</div><div class="pal">${Object.entries(PAL).map(([n,c])=>`<button data-pal="${n}" aria-pressed="${c.join()===cfg.PALETTE.join()}"><i style="background:linear-gradient(90deg,${c})"></i>${n}</button>`).join('')}</div>`,screen:()=>`<p class="hint" style="margin-bottom:10px">Toma los colores vivos de lo que estás viendo. Con «Ventana activa» sigue la que tienes al frente.</p><div class="seg" role="group" aria-label="Qué mirar">${seg('x',[[0,'Ventana activa'],...[...Array(count)].map((_,i)=>[i+1,'Pantalla '+(i+1)])],0)}</div><div class="pal" style="margin:14px 0"><button aria-pressed="false"><i style="background:linear-gradient(90deg,${SCREEN})"></i>Colores de ahora</button></div><div class="cols">${slider('SCREEN_FLASH')}</div>`}[cfg.COLOUR_MODE])()],
+musica:['Música',()=>`<div class="cols"><div><h2>Estéreo</h2>${slider('STEREO')}<div class="row"><b>Probar los lados</b><span class="hint">Enciende un lado a la vez para confirmar el orden de tus pantallas</span></div><div class="seg" role="group" aria-label="Probar los lados">${seg('test',[[0,'Izquierda'],[.5,'Centro'],[1,'Derecha'],['','Canción']],test===null?'':test)}</div></div><div><h2>Golpe</h2>${['SURGE_THICKNESS','WHITE_HOT','BEAT_FLOOR'].map(slider).join('')}</div></div><details><summary>Ajustes finos</summary><div class="cols">${['KICK_JUMP','BEAT_SPEED','TREBLE_SPEED','BEAT_SENSITIVITY','BEAT_DECAY','ATTACK','RELEASE','MUSIC_RMS_ON','MUSIC_HOLD'].map(slider).join('')}</div></details>`],
+borde:['Borde',()=>`<div class="cols">${['PEAK_ALPHA','THICKNESS','FALLOFF','FADE_SECONDS'].map(slider).join('')}</div><div class="cols"><div class="row c"><b>Pantallas</b><span class="hint">Dónde aparece el borde</span><div class="seg">${seg('x',[['all','Todas'],['primary','Principal']],'all')}</div></div><div class="row c"><b>Fluidez</b><span class="hint">Automática sigue la frecuencia de cada pantalla</span><div class="seg">${seg('x',[['a','Automática'],['60','60'],['30','30']],'a')}</div></div></div>`],
+sistema:['Sistema',()=>`<div class="cols"><div><h2>Cuándo se enciende</h2>${toggle('agent','Mientras el agente trabaja','Desde que envías un mensaje hasta que Claude responde',true)}${toggle('music','Con la música','Solo el audio que sale del PC, nunca el micrófono',true)}</div><div><h2>Aplicación</h2>${toggle('auto','Iniciar con Windows','El borde arranca al iniciar sesión',true)}${toggle('cap','Ocultar en capturas','El borde no sale en grabaciones ni capturas',false)}<div class="row c"><b>Tema</b><span class="hint">Solo de esta ventana</span><div class="seg" role="group" aria-label="Tema">${seg('theme',[['','Sistema'],['light','Claro'],['dark','Oscuro']],document.documentElement.dataset.theme||'')}</div></div><div class="row c"><b>Valores de fábrica</b><span class="hint">Vuelve al estilo Siri. Tus estilos se conservan</span><button class="btn q" data-act="reset">Restablecer</button></div></div></div>`]};
+let dirty=true;
+function chrome(){const s=cfg.COLOUR_MODE==='spectrum'?['#ff5a5a','#ffc83d','#3ddc84','#2bb8ff','#a05cff']:stops(cfg),g=s.length>1?s:[s[0],s[0]];document.documentElement.style.setProperty('--glow',`linear-gradient(90deg,${g})`);
+ $('#tabs').innerHTML=Object.entries(TABS).map(([k,v])=>`<button role="tab" id="tab-${k}" data-tab="${k}" aria-selected="${k===tab}">${v[0]}</button>`).join('');
+ $('#sim').innerHTML=seg('sim',[[0,'Agente'],[1,'Música']],music?1:0);$('#lens').innerHTML=seg('lens',[['rainbow','Arcoíris'],['comet','Cometa'],['stage','Escenario']],lensMode);$('#mons').innerHTML=seg('n',[[1,'1 monitor'],[2,'2'],[3,'3']],count);
+ $('#power').setAttribute('aria-checked',on);$('#live').setAttribute('aria-checked',live);$('#veil').hidden=on;$('#status').textContent=!on?'Apagado':`Encendido en ${count} pantalla${count>1?'s':''}`;$('#pause').textContent=paused?'Reanudar':'Pausar'}
+function render(){chrome();$('#panel').innerHTML=TABS[tab][1]();$('#panel').setAttribute('aria-labelledby','tab-'+tab);queue=thumbs();dirty=true}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,id=b.id;let keep=true;
+ if(d.tab){tab=d.tab;test=null}else if(d.filter)filter=d.filter;else if(d.style){picked=d.style;cfg=structuredClone(full(all().find(s=>s[0]===d.style)[3]))}
+ else if(d.mode){cfg.MODES_ON=[d.mode];picked=''}else if(d.m){const o=cfg.MODES_ON,h=o.includes(d.m);if(!h)cfg.MODES_ON=[...o,d.m];else if(o.length>1)cfg.MODES_ON=o.filter(x=>x!==d.m);picked=''}
+ else if(d.colour){cfg.COLOUR_MODE=d.colour;picked=''}else if(d.pal){cfg.PALETTE=[...PAL[d.pal]];picked=''}
+ else if(d.sim){music=d.sim==='1';test=null}else if(d.lens)lensMode=d.lens;else if(d.n){count=+d.n;layout()}else if('test'in d){test=d.test===''?null:+d.test;S.pulses=[]}
+ else if('theme'in d){if(d.theme)document.documentElement.dataset.theme=d.theme;else delete document.documentElement.dataset.theme}
+ else if(d.x){b.parentNode.querySelectorAll('button').forEach(q=>q.setAttribute('aria-pressed',q===b));return}
+ else if(d.t){b.setAttribute('aria-checked',b.getAttribute('aria-checked')!=='true');return}
+ else if(d.act==='save'){let n=1;while(all().some(s=>s[0]==='Mi estilo '+n))n++;mine.push(['Mi estilo '+n,'Guardado por ti','mios',structuredClone(cfg)]);picked='Mi estilo '+n;filter='mios'}
+ else if(d.act==='del'){mine=mine.filter(s=>s[0]!==picked);picked=''}else if(d.act==='addc')cfg.PALETTE.push('#ffffff');else if(d.act==='delc')cfg.PALETTE.pop();else if(d.act==='reset'){cfg=structuredClone(DEF);picked='Siri'}
+ else if(id==='power')on=!on;else if(id==='live')live=!live;else if(id==='pause')paused=!paused;else return;
+ const sel=id?'#'+id:'['+[...b.attributes].filter(a=>a.name.startsWith('data-')).map(a=>a.name+'="'+CSS.escape(a.value)+'"').join('][')+']';
+ if(['power','live','pause'].includes(id)){chrome();dirty=true}else render();try{$(sel)?.focus({preventScroll:true})}catch{}});
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset.k){const k=t.dataset.k;cfg[k]=+t.value;if(cfg.THICKNESS>cfg.SURGE_THICKNESS)cfg.SURGE_THICKNESS=cfg.THICKNESS;t.style.setProperty('--v',(t.value-t.min)/(t.max-t.min)*100+'%');$('#o-'+k).textContent=fmt(k,cfg[k]);picked=''}else if(t.dataset.c){cfg.PALETTE[+t.dataset.c]=t.value;picked='';chrome()}dirty=true});
+/* como mucho 60 cuadros/s; si un cuadro tarda, baja la resolución y, si no basta, la cadencia */
+let last=0,slow=0,gap=15,nextThumb=0;
+function tick(t){requestAnimationFrame(tick);const el=t-last;if(el<gap)return;last=t;const dt=Math.min(.05,el/1000||0);
+ if(paused){if(dirty)dirty=!paint()}
+ else{advance(dt);paint();const h=$('.tile:hover canvas,.tile:focus-visible canvas');if(h)thumb(h,cfgOf(h.parentNode));
+  slow=el>gap+20?slow+1:Math.max(0,slow-.25);if(slow>12){slow=0;if(ratio>.5){ratio/=2;layout()}else gap=Math.min(66,gap*2)}}
+ if(queue.length&&t>nextThumb){nextThumb=t+60;const c=queue[0];if(!c.isConnected)queue.shift();else if(thumb(c,cfgOf(c.parentNode)))queue.shift();else queue.push(queue.shift())}}
+new IntersectionObserver(e=>{lensSeen=e[0].isIntersecting;dirty=true}).observe($('.two'));
+new ResizeObserver(()=>{layout();dirty=true}).observe($('#desk'));
+for(let i=0;i<70;i++)advance(1/60);
+if(!G||G.soft){paused=true;$('#note').hidden=false}
+layout();render();requestAnimationFrame(tick);
+window.__glow={get G(){return G},get left(){return queue.length},S,uniforms,engine,MODES,DEF,paint,set:(c)=>{cfg={...cfg,...c};render()},go:t=>{tab=t;render()},pause:()=>paused=true,advance};
+}
+</script></body></html>
