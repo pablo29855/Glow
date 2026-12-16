@@ -12,7 +12,7 @@ import ctypes.wintypes as w
 import sys
 
 from PyQt6 import sip
-from PyQt6.QtCore import QObject, QPoint, Qt, QTimer, QUrl
+from PyQt6.QtCore import QObject, QPoint, Qt, QTimer, QUrl, pyqtSignal
 from PyQt6.QtGui import QColor, QGuiApplication, QVector4D
 from PyQt6.QtQuick import QQuickView
 
@@ -50,6 +50,8 @@ def window_rect(hwnd):
 
 class Overlay(QObject):
     """Builds, shows and hides the strips, and drives the clock from the fastest display."""
+
+    built = pyqtSignal()   # new strips: the monitors may have changed
 
     def __init__(self, engine, clock, cfg, parent=None):
         super().__init__(parent)
@@ -121,6 +123,7 @@ class Overlay(QObject):
         self.views = [(view, rect) for _, view, rect in built]
         self.depth = t           # physical pixels the strips reach into each monitor
         self.geometry = (self.cfg["SURGE_THICKNESS"], self.cfg["THICKNESS"], self.cfg["MONITORS"])
+        self.built.emit()
 
     def close(self):
         """Hide and delete every strip now, before the objects their bindings read go away."""

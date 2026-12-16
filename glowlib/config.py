@@ -1,5 +1,8 @@
 """Settings: defaults, limits and the validation every value from glow.json or the UI goes through."""
+import json
+import os
 import re
+import shutil
 
 from .catalog import MODES
 
@@ -103,3 +106,55 @@ def apply_config(cfg, data):
     # a bass hit must reach at least as deep as the resting glow
     cfg["THICKNESS"] = min(cfg["THICKNESS"], cfg["SURGE_THICKNESS"])
     return cfg
+
+
+def load(path):
+    """glow.json of 1.x or 2.x over the defaults. Missing or broken: the defaults.
+
+    1.x keys that are gone (FPS) are skipped; a value 1.x saved (STEREO 0.35) stays.
+    The first time, the file is copied to glow.json.bak, in case anyone wants 1.x back.
+    """
+    cfg = defaults()
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return cfg
+    if not isinstance(data, dict):
+        return cfg
+    backup = f"{path}.bak"
+    if not os.path.exists(backup):
+        try:
+            shutil.copy2(path, backup)
+        except OSError:
+            pass
+    return apply_config(cfg, data)
+
+
+def save(cfg, path):
+    _write({k: cfg[k] for k in LIMITS}, path)
+
+
+def load_profiles(path):
+    """{name: settings} of glow_profiles.json; anything else in it is dropped."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    found = {name.strip(): values for name, values in data.items()
+             if isinstance(name, str) and name.strip() and isinstance(values, dict)}
+    return dict(list(found.items())[:MAX_PROFILES])
+
+
+def save_profiles(profiles, path):
+    _write(profiles, path)
+
+
+def _write(data, path):
+    tmp = f"{path}.tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
+    os.replace(tmp, path)   # atomic: never half a file

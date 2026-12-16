@@ -139,7 +139,6 @@ class FrameClock(QObject):
         self.playing = False   # what we hear counts as music (updated by step)
         self.listener = None   # glowlib.audio.Listener once music is on
         self.test = None       # glowlib.audio.SideTest: replaces the music while it runs
-        self.interval = 0.0    # REFRESH cap in seconds; 0 follows the display
         self.window = None
         self.t = pack(0, 0, 0, 0, 0, 0, (0,) * 3, (0,) * 3, ())
         self.engine = engine
@@ -158,10 +157,19 @@ class FrameClock(QObject):
 
     @property
     def on(self):
-        """Someone wants the glow: the agent, the preview, the side test or music playing."""
+        """Someone wants the glow: the agent, the preview, the side test or music playing.
+
+        Asks the listener itself, not `playing`: that one only moves while frames are drawn.
+        """
         c = self.cfg
-        return c["ENABLED"] and (self.wanted or self.live or self.test is not None
-                                 or (c["MUSIC"] and self.playing))
+        return c["ENABLED"] and ((c["AGENT"] and self.wanted) or self.live or self.test is not None
+                                 or (c["MUSIC"] and self.listener is not None and self.listener.playing))
+
+    @property
+    def interval(self):
+        """REFRESH as seconds per frame; 0 follows the display."""
+        refresh = self.cfg["REFRESH"]
+        return 0.0 if refresh == "auto" else 1.0 / int(refresh)
 
     def add_display(self, hertz):
         """A Clock.qml for a display that shows `hertz` frames a second."""

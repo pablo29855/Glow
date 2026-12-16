@@ -450,6 +450,32 @@ Comportamientos que hoy existen y no se pueden perder:
 
 **Criterio de salida:** con los `glow.json` y `glow_profiles.json` actuales de Pablo aparecen sus estilos «Puro loco», «GG» y «TT» y se aplican sin error. `GLOW.exe on` con la app abierta termina en menos de 300 ms.
 
+> **Resultado (16-12-2026):** GLOW 1.0 seguía abierto y ocupaba el puerto 50573, así que las pruebas usaron otro puerto, otro archivo del agente y copias de los archivos de Pablo. Lo permite un script que cambia `glowlib.PORT`, `SENTINEL` y `DATA_DIR` antes de importar, sin código de prueba en la app. Ese script también anula el cierre de 1.x de `quit`, para no cerrar el GLOW 1.0 abierto.
+>
+> - **Estilos de Pablo:** «Puro loco», «GG» y «TT» aparecen en «Míos» y se aplican con los mismos valores guardados (diferencias: ninguna).
+> - **Migración:**
+>   - `FPS` se descarta.
+>   - El `STEREO` guardado, 1,0, se conserva. Sin valor guardado, el de fábrica es 0,8.
+>   - `REFRESH` y `THEME` toman los valores de fábrica.
+>   - `glow.json.bak` se crea una sola vez.
+>   - `tests/test_app.py` prueba lo mismo con un `glow.json` de forma 1.x, archivos rotos o ausentes y más de 30 perfiles.
+> - **`on` y `off` con la app abierta: 234 a 346 ms** con el Python de desarrollo, que solo en arrancar ya tarda 169 ms. `glow_app.py` importa `os`, `sys`, `socket` y `glowlib/__init__.py` (62 ms); `subprocess` y `ctypes` solo cuando hacen falta. **Falta medir `GLOW.exe` congelado:** queda para la fase 7, con el instalador.
+> - **Con la app cerrada,** `off` tardaba 1,3 s: en Windows, conectar a un puerto cerrado tarda ~1 s. Ahora se prueba antes si el puerto está ocupado (`bind`, instantáneo).
+> - **`quit` espera** a que el puerto quede libre (0,7 a 0,9 s), porque el instalador reemplaza los archivos justo después. Volver a arrancar enseguida funciona. Para no dejar `TIME_WAIT` en el puerto, el servidor lee hasta que el cliente cierra.
+> - **Puerto:** solo acepta `show`, `on`, `off` y `quit` desde 127.0.0.1. `tests/test_app.py` comprueba que ignora el resto.
+> - **Bandeja:** visible. «Efecto encendido» y el interruptor «Efecto» de la ventana se siguen el uno al otro.
+> - **CPU en reposo,** sin efecto ni ventana: 0 % con la ventana nunca abierta, 0,3 % después de abrirla y cerrarla.
+> - **Registro:** `%LOCALAPPDATA%\GLOW\glow.log`, con avisos de Qt y QML, errores de Python (también en hilos y slots) y lo que iría a `stderr` sin consola. Rota a 500 kB con una copia anterior: 1 MB en total.
+>
+> **Desviaciones:**
+>
+> - **El archivo del agente** (`openclaw-glow.on`) sigue mandando, como en 1.x: la app lo mira cada 100 ms. `on` y `off` por el puerto solo hacen que lo mire en el acto. Así siguen funcionando los hooks que solo tocan el archivo.
+> - **`FrameClock.on`** pregunta directamente al `Listener` si suena música. Antes leía `playing`, que solo se actualiza mientras se dibujan cuadros, y con todo oculto la música no habría encendido el borde. Además, ahora respeta `AGENT`.
+> - **`REFRESH`** pasa a ser una propiedad del reloj, leída de `cfg`. Antes solo se aplicaba después de un cambio en la ventana, así que un 30 o 60 guardado se ignoraba al arrancar.
+> - **Ventana fuera de pantalla:** si la posición guardada queda en un monitor que ya no está, o con la barra de título fuera, la ventana vuelve centrada al monitor principal.
+> - **El que lanza `GLOW.exe`** concede el primer plano (`AllowSetForegroundWindow`) para que la ventana pueda pasar al frente. Sin probar: aquí la terminal no tenía el foco.
+> - **Destellos de la pantalla:** se miran con la misma cadencia de 100 ms y entran como un golpe centrado de fuerza `SCREEN_FLASH`. Sin probar con video: queda para la fase 7.
+
 ## Fase 7. Limpieza, instalador y publicación
 
 1. Borra el motor antiguo (`Edge`, `build_maps`, `paint_table`, `SHOWS`, etc.), `glow_ui.py` y las pruebas que ya no aplican de `selfcheck`. Conserva las de configuración, colores de pantalla y destellos.

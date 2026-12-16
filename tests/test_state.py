@@ -72,7 +72,7 @@ def test_kick_whips_the_pattern_and_pulses_fill_the_slots():
 
 def test_refresh_cap_drops_early_frames():
     c = clock()
-    c.interval = 1 / 30
+    c.cfg["REFRESH"] = "30"
     c.step(1 / 30)
     t = c.t
     c.step(1 / 30 + 1 / 144)

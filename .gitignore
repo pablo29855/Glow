@@ -5,6 +5,7 @@ dist/
 # settings and profiles saved by the app on this PC
 glow.json
 glow_profiles.json
+glow.json.bak
 *.tmp
 .venv/
 .venv-dev/

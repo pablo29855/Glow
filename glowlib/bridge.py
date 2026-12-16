@@ -45,8 +45,9 @@ def full(values):
 class Backend(QObject):
     """The settings window's view of the app. One `changed` signal for the live values.
 
-    app: the object that owns the glow; it gets `settings_changed(keys)` after every change
-    and `live_changed(on)`; may be None. save: called with the config after SAVE_MS of calm.
+    app: the object that owns the glow (glowlib.app.App); it gets `settings_changed(keys)`
+    after every change, `identify(source)` and `autostart(on)`; may be None.
+    save: called with the config after SAVE_MS of calm.
     """
 
     changed = pyqtSignal()
@@ -155,7 +156,6 @@ class Backend(QObject):
         self._picked = picked
         self.state.set_look(look_of(self.cfg, self._screen_colours))
         self.state.set_modes(modes_of(self.cfg))
-        self.clock.interval = 0.0 if self.cfg["REFRESH"] == "auto" else 1.0 / int(self.cfg["REFRESH"])
         if self.app is not None:
             self.app.settings_changed(set(changes))
         self.changed.emit()
