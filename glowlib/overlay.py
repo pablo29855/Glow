@@ -102,6 +102,12 @@ class Overlay(QObject):
             for sx, sy, sw, sh in strips(width, height, t):
                 view = QQuickView(self.engine, None)
                 view.setFlags(FLAGS)
+                # no waiting for vsync: one GUI thread syncs every strip, and waiting on the
+                # vblank of each monitor (144 and 60 Hz, unaligned) halved the cadence. The
+                # clock paces them instead (attach in _show).
+                surface = view.format()
+                surface.setSwapInterval(0)
+                view.setFormat(surface)
                 view.setColor(QColor(0, 0, 0, 0))
                 view.setResizeMode(QQuickView.ResizeMode.SizeRootObjectToView)
                 view.setScreen(screen)
@@ -162,7 +168,7 @@ class Overlay(QObject):
         self.place(view, rect)
         self.hide_from_capture(view)
         if k == 0:
-            self.clock.attach(view)
+            self.clock.attach(view, 1.0 / view.screen().refreshRate())
         if k + 1 < len(self.views):
             first = []
 
@@ -285,7 +291,8 @@ def main():
             worst = max(int(np.abs(np.diff(canvas[cy:cy + k, cx:cx + k], axis=a)).max())
                         for cy in (0, height - k) for cx in (0, width - k) for a in (0, 1))
             print(f"monitor {(x, y, width, height)}: worst step in the corners {worst}")
-        clock.attach(overlay.views[0][0])
+        lead = overlay.views[0][0]
+        clock.attach(lead, 1.0 / lead.screen().refreshRate())
 
     def report():
         wall = time.perf_counter() - mark["wall"]

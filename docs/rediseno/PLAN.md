@@ -523,14 +523,38 @@ Si `step()` pasa de 2 ms, agrupa primero las propiedades en menos `vector4d`. Si
 >   - **Sin probar en GitHub:** no subí nada. Las pruebas que dibujan con Direct3D 11 deberían usar WARP en un servidor sin GPU. Si fallan por eso, se marcan como locales sin borrarlas (punto 5).
 > - README, guía de instalación, notas de la versión y captura, actualizados a GLOW 2.
 >
-> **Pendiente, con GLOW 1.0 cerrado:**
+> **Resultado, segunda parte (16-12-2026), con GLOW 1.0 cerrado.**
 >
-> - Probar `GLOW.exe` real de punta a punta: ventana, bandeja, hooks y `quit`.
-> - Medir la tabla de rendimiento contra la 1.0.0, 60 s, sin la 1.0 abierta. Con la 1.0 abierta, la última medida fue:
->   - CPU 52 a 68 % de un núcleo, frente a 118,6 % de la 1.0.
->   - `step()` p95 de 0,9 a 1,8 ms.
->   - Cuadros tardíos: 2,5 a 18,9 %, por encima del 1 %. Hay que medirlos sin la 1.0 compitiendo por la GPU antes de decidir entre 12 franjas y una ventana por monitor.
-> - Hacer la prueba con video.
+> - **`GLOW.exe` real, de punta a punta** (puerto 50573, sus propios ajustes):
+>   - La ventana aparece en 0,9 a 2,1 s, al frente.
+>   - `on` 233 a 307 ms (12 franjas); `off` 271 a 285 ms (ninguna).
+>   - `show` 173 a 185 ms, tanto con la ventana minimizada como desde la bandeja.
+>   - Al cerrar la ventana, la app sigue en la bandeja.
+>   - `quit` 409 a 557 ms; sale con código 0 y libera el puerto.
+> - **Error de cadencia encontrado y corregido.** Sin la 1.0, tres de las cuatro franjas del monitor de 144 Hz dibujaban a 65–71 fps, con 91–99 % de cuadros tardíos. Las del monitor derecho bajaban a 37–45 fps.
+>   - Causa: un solo hilo de interfaz sincroniza las 12 ventanas, y cada una esperaba el vblank de su monitor (144 y 60 Hz, sin alinear).
+>   - Arreglo: las franjas ya no esperan vsync (`swapInterval 0` por ventana). `FrameClock` les da el ritmo: un temporizador preciso avanza en una rejilla a la frecuencia del monitor más rápido, y cada paso dibuja un cuadro de cada franja. La ventana de ajustes conserva su vsync.
+>   - Probado antes: que cada franja pidiera su cuadro, `QSG_RENDER_LOOP=basic`, `QT_D3D_MAX_FRAME_LATENCY=1` y vsync solo en la franja del reloj. Ninguno bastó.
+>   - Así no hace falta pasar a una ventana por monitor: **se quedan las 12 franjas.**
+>
+> | Medida (60 s, música real, Escenario) | 1.0.0 | GLOW 2 | Objetivo |
+> |---|---|---|---|
+> | CPU del proceso | 118,6 % de un núcleo | 61,2 % | Menor que la 1.0.0 ✔ |
+> | `FrameClock.step()`, percentil 95 | | 0,82 ms | 2 ms o menos ✔ |
+> | Cuadros a más de 1,5 × el intervalo | | 0,0 % en las 12 franjas (144 y 60 fps) | Menos del 1 % ✔ |
+> | En reposo (`GLOW.exe daemon`, 20 s) | | 0,16 % de CPU; GPU nula, ni crea dispositivo Direct3D | Cerca de 0 % ✔ |
+>
+> En corridas de 20 s con el sistema más cargado, los tardíos variaron entre 0,04 y 2,5 %. El recolector de basura de Python no corrió durante las mediciones.
+>
+> - **Instalador:** ya no puede empaquetar un `glow.json`, `glow_profiles.json` ni `glow.json.bak` que una prueba deje en `dist/GLOW`; al actualizar pisaría los del usuario.
+>
+> **Pendiente:**
+>
+> - **Ventana de ajustes abierta con las franjas encendidas:** CPU ~100 %, `step()` p95 2,8 ms y 2–13 % de tardíos en las franjas. La ventana sigue esperando su vsync y frena al resto. Es el caso «Ver en mis pantallas»; el uso normal, con la ventana cerrada, cumple.
+> - Prueba con video a pantalla completa.
+> - Cuenta de Windows sin Python.
+> - Actualizar la 1.0 instalada de Pablo.
+> - CI en GitHub.
 
 ## Lista final
 

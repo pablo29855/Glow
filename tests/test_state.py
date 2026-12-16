@@ -81,6 +81,31 @@ def test_refresh_cap_drops_early_frames():
     assert c.t is not t
 
 
+def test_pace_holds_the_rate_on_average():
+    """Strips do not wait for vsync: the clock steps them on a grid of the display's rate."""
+    from PyQt6.QtQuick import QQuickWindow
+    c = clock()
+    window = QQuickWindow()
+    c.attach(window, 1 / 144)
+    assert c._late.isActive(), "a timer paces the strips"
+    assert c.interval == 1 / 144
+    c.cfg["REFRESH"] = "60"
+    assert c.interval == 1 / 60, "a REFRESH cap slower than the pace wins"
+    c.cfg["REFRESH"] = "auto"
+    every = 1 / 144
+    c.due = 0.0
+    c.step(10.0)
+    t = c.t
+    c.step(10.0 + every * 0.2)
+    assert c.t is t, "a frame before its turn is skipped"
+    c.step(10.0 + every + 0.0015)
+    c.step(10.0 + 2 * every - 0.001)
+    assert c.t is not t, "a frame a little early is let in"
+    assert abs(c.due - (10.0 + 3 * every)) < 1e-9, "a late frame does not push the grid back"
+    c.attach(None)
+    assert c.pace == 0.0 and c.interval == 0.0
+
+
 def test_travel_closes_at_100():
     c = clock(SPEED=3.0)
     for k in range(1, 4000):

@@ -27,7 +27,8 @@ CloseApplications=yes
 Name: desktopicon; Description: "Create a desktop shortcut"
 
 [Files]
-Source: "..\dist\GLOW\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion createallsubdirs
+; never a settings file left in dist by a test run: it would overwrite the user's on upgrade
+Source: "..\dist\GLOW\*"; DestDir: "{app}"; Excludes: "glow.json,glow_profiles.json,glow.json.bak"; Flags: recursesubdirs ignoreversion createallsubdirs
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]

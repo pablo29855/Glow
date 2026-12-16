@@ -140,6 +140,8 @@ class FrameClock(QObject):
         self.listener = None   # glowlib.audio.Listener once music is on
         self.test = None       # glowlib.audio.SideTest: replaces the music while it runs
         self.window = None
+        self.pace = 0.0        # seconds per frame of an attached window that does not wait for vsync
+        self.due = 0.0         # when that window's next frame is due
         self.t = pack(0, 0, 0, 0, 0, 0, (0,) * 3, (0,) * 3, ())
         self.engine = engine
         self.main = make_clock(engine) if engine is not None else None
@@ -167,9 +169,9 @@ class FrameClock(QObject):
 
     @property
     def interval(self):
-        """REFRESH as seconds per frame; 0 follows the display."""
+        """Seconds per frame: the REFRESH cap or the window's pace, the slower one; 0 follows vsync."""
         refresh = self.cfg["REFRESH"]
-        return 0.0 if refresh == "auto" else 1.0 / int(refresh)
+        return max(self.pace, 0.0 if refresh == "auto" else 1.0 / int(refresh))
 
     def add_display(self, hertz):
         """A Clock.qml for a display that shows `hertz` frames a second."""
@@ -183,28 +185,45 @@ class FrameClock(QObject):
             hub.deleteLater()
         self.displays = []
 
-    def attach(self, window):
+    def attach(self, window, pace=0.0):
         """Step once per frame of `window`, and keep its frames coming. None stops the clock.
 
         afterAnimating comes on the GUI thread right before the frame is synchronised, so
         what step() sets lands in that same frame. Stepping after frameSwapped instead
         lands one frame late and the window ends up drawing every other vsync.
+
+        pace: seconds per frame for windows that do not wait for vsync (the strips). A
+        timer then steps on a grid of that rate, and each step draws one frame of every
+        strip. Stepping from their own frames would draw each change twice.
         """
-        if self.window is not None:
+        if self.window is not None and not self.pace:
             self.window.afterAnimating.disconnect(self._frame)
         self._late.stop()
         self.window = window
-        if window is not None:
+        self.pace = pace if window is not None else 0.0
+        if self.pace:
+            self._wake()
+        elif window is not None:
             window.afterAnimating.connect(self._frame)
             window.update()
 
     def _frame(self):
         self.step()
-        if self.window is not None and not self._late.isActive():
-            self.window.update()   # the next frame; a REFRESH cap asks for it later instead
+        if self.window is None or self._late.isActive():
+            return
+        if self.interval:
+            # a pace or a REFRESH cap: the next frame when it is due (step lets it in 2 ms early)
+            self._late.start(max(0, int((self.due - time.perf_counter()) * 1000)))
+        else:
+            self.window.update()   # vsync paces the next frame
 
     def _wake(self):
-        if self.window is not None:
+        if self.window is None:
+            return
+        if self.pace:
+            self.step()
+            self._late.start(max(0, int((self.due - time.perf_counter()) * 1000)))
+        else:
             self.window.update()
 
     def hear(self, now):
@@ -220,10 +239,11 @@ class FrameClock(QObject):
     @pyqtSlot()
     def step(self, now=None):
         now = time.perf_counter() if now is None else now
-        if self.interval and now - self.last < self.interval - 0.002:
-            # manual 60 or 30: skip this frame and ask for one when it is due
-            self._late.start(max(1, round((self.interval - (now - self.last)) * 1000)))
-            return
+        if self.interval:
+            if now < self.due - 0.002:
+                return   # paced or capped: before its turn (_frame asks for the frame when due)
+            # a grid of that rate: a late frame does not push the next one back
+            self.due = self.due + self.interval if self.due + self.interval > now else now + self.interval
         began = time.perf_counter()
         dt = min(MAX_DT, max(0.0, now - self.last))
         self.last = now
