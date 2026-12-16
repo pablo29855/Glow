@@ -128,9 +128,10 @@ class FrameClock(QObject):
         self.pulses = collections.deque(maxlen=8)      # (pan, born, strength, tone), newest first
         self.struck = 0                                # pulses so far: each gets its own tone
         self.demo_at = -1e9
-        self.wanted = False    # agent, music or preview: someone wants the glow on
-        self.playing = False   # the listener hears music
+        self.wanted = False    # the agent or the settings preview wants the glow on
+        self.playing = False   # what we hear counts as music (updated by step)
         self.listener = None   # glowlib.audio.Listener once music is on
+        self.test = None       # glowlib.audio.SideTest: replaces the music while it runs
         self.interval = 0.0    # REFRESH cap in seconds; 0 follows the display
         self.window = None
         self.t = pack(0, 0, 0, 0, 0, 0, (0,) * 3, (0,) * 3, ())
@@ -142,7 +143,13 @@ class FrameClock(QObject):
 
     @property
     def idle(self):
-        return self.opacity <= 0.0 and not (self.cfg["ENABLED"] and self.wanted)
+        return self.opacity <= 0.0 and not self.on
+
+    @property
+    def on(self):
+        """Someone wants the glow: the agent, the preview, the side test or music playing."""
+        c = self.cfg
+        return c["ENABLED"] and (self.wanted or self.test is not None or (c["MUSIC"] and self.playing))
 
     def add_display(self, hertz):
         """A Clock.qml for a display that shows `hertz` frames a second."""
@@ -166,11 +173,13 @@ class FrameClock(QObject):
             window.frameSwapped.connect(self.step, Qt.ConnectionType.QueuedConnection)
             self.step()
 
-    def hear(self):
-        """(left, right, onsets) from the listener; silence when there is none."""
-        if self.listener is None or not self.playing:
+    def hear(self, now):
+        """(left, right, onsets) of the side test or the music; silence when neither plays."""
+        source = self.test or self.listener
+        self.playing = source is not None and source.playing
+        if not self.playing:
             return (0.0,) * 3, (0.0,) * 3, []
-        return self.listener.left, self.listener.right, self.listener.take()
+        return source.hear(now)
 
     @pyqtSlot()
     def step(self, now=None):
@@ -184,14 +193,14 @@ class FrameClock(QObject):
         self.last = now
         c = self.cfg
 
-        target = 1.0 if c["ENABLED"] and self.wanted else 0.0
+        raw_left, raw_right, onsets = self.hear(now)
+        target = 1.0 if self.on else 0.0
         fade = dt / c["FADE_SECONDS"]
         self.opacity = min(target, self.opacity + fade) if self.opacity < target else max(target, self.opacity - fade)
         ease = dt / MUSIC_EASE
         self.music = min(1.0, self.music + ease) if self.playing else max(0.0, self.music - ease)
 
         # each side follows its own bands: fast attack, slower release
-        raw_left, raw_right, onsets = self.hear()
         up, down = 1.0 - math.exp(-dt / c["ATTACK"]), 1.0 - math.exp(-dt / c["RELEASE"])
         for b in range(3):
             mid = (raw_left[b] + raw_right[b]) / 2
@@ -207,7 +216,7 @@ class FrameClock(QObject):
             if hit.band == 0:
                 self.beat = 1.0
                 self.travel += c["KICK_JUMP"] / 0.3 * (c["SPEED"] > 0)   # SPEED 0 freezes it
-        if self.music < 0.5 and now - self.demo_at >= DEMO_BEAT:
+        if not self.playing and now - self.demo_at >= DEMO_BEAT:
             self.demo_at = now
             self.pulse(0.5, now, DEMO_POWER)
 

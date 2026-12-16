@@ -322,8 +322,24 @@ Cómo funciona, para no deshacerlo sin querer:
 
 **Criterio de salida:**
 
-- [ ] La autoprueba pasa: platillo separado, bombo centrado, contrafase, 7.1 y silencio.
-- [ ] «Probar los lados» en Izquierda: la luz total de la pantalla 1 es al menos 4 veces la de la 3 con `STEREO` al 100 %. Mide el alfa sumado. En el prototipo: 2383 frente a 363 (6,5 veces). En Centro, las tres quedan a menos del 10 %.
+- [x] La autoprueba pasa: platillo separado, bombo centrado, contrafase, 7.1 y silencio.
+- [x] «Probar los lados» en Izquierda: la luz total de la pantalla 1 es al menos 4 veces la de la 3 con `STEREO` al 100 %. Mide el alfa sumado. En el prototipo: 2383 frente a 363 (6,5 veces). En Centro, las tres quedan a menos del 10 %.
+
+> **Resultado (16-12-2026):** `pytest tests/test_stereo.py tests/test_sides.py` pasa (5 pruebas).
+>
+> **Desviación: el criterio se mide sobre la luz por encima del reposo.** Con el alfa total, ni el prototipo llega a 4 veces. Lo medí en el propio prototipo, en el navegador, con «Probar los lados» y sumando el alfa de cada pantalla en 24 momentos: Izquierda 39456 / 27046 / 17420, es decir 2,3 veces. GLOW 2 da 3,0 veces con el mismo método. La luz que queda en la pantalla 3 tiene dos causas, ambas del shader de referencia y a propósito:
+>
+> - el brillo base que Escenario pinta siempre, con o sin música (16117 por pantalla en silencio);
+> - el campo de sonido continuo `soundAt(X)`, que deja llegar algo de graves a la pantalla de al lado para que no haya cortes.
+>
+> Si se resta el reposo (la misma escena en silencio, sin golpes), la izquierda recibe **6,1 veces** la luz de la derecha (789515 frente a 130096 en 12 momentos). Es casi la cifra del plan: el 6,5 debió de medirse así. Con ese método el prototipo da 4,4 veces. En Centro, la pantalla más oscura recibe el 91 % de la luz de la más clara (1022553 frente a 1124631). El margen es justo porque el golpe centrado nace en la pantalla del medio. Prueba: `tests/test_sides.py`, con el estilo Main Stage, como el prototipo.
+>
+> **Detalles de la implementación:**
+>
+> - `glowlib/audio.py` tiene `Listener`, que conserva el bucle de 1.0, y `SideTest`, que es «Probar los lados» con el mismo ritmo que el prototipo: golpe cada dos pasos de 248 por minuto. Las dos ofrecen `playing` y `hear(now)`. `FrameClock.test` tiene prioridad sobre `FrameClock.listener` y enciende el brillo aunque no suene nada.
+> - **Error corregido:** los golpes de demostración se lanzaban mientras `music < 0.5`, así que durante los 0,15 s en que la música entraba aparecía uno centrado. Ahora solo suenan si no hay música (`not playing`).
+> - **Probado con audio real** por el altavoz (Realtek, auriculares): detecta música, bandas y paneo por lado, y 39 golpes en 4 s. Con música real y Escenario, el proceso usa entre 100 y 130 % de un núcleo y `step()` tarda 2,1 a 2,3 ms en el percentil 95. Mismas condiciones sucias que en la fase 3: GLOW 1.0 abierto.
+> - `soundcard` avisa `data discontinuity in recording` cuando el hilo de captura llega tarde a un bloque de 10 ms. Se silencia: el analizador solo pierde ese bloque.
 
 ## Fase 5. Interfaz
 

@@ -191,7 +191,7 @@ class Overlay(QObject):
 
 
 def main():
-    """Show the overlay with sample kicks; print placement, cadence and clock cost."""
+    """Show the overlay with the music playing (sample kicks without); print placement, cadence and cost."""
     import os
     import time
 
@@ -200,6 +200,7 @@ def main():
     from PyQt6.QtQuick import QQuickWindow
 
     from . import config
+    from .audio import Listener
     from .state import FrameClock, GlowState
 
     seconds = float(sys.argv[1]) if len(sys.argv) > 1 else 15.0
@@ -216,6 +217,7 @@ def main():
     engine.rootContext().setContextProperty("glowState", state)
     engine.rootContext().setContextProperty("glowClock", clock.main)
     clock.wanted = True
+    clock.listener = Listener(cfg)
     overlay = Overlay(engine, clock, cfg)
     stamps = {}
     for k, (view, _) in enumerate(overlay.views):

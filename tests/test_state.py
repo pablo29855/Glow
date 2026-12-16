@@ -48,12 +48,14 @@ def test_kick_whips_the_pattern_and_pulses_fill_the_slots():
         def __init__(self):
             self.hits = []
 
-        def take(self):
+        playing = True
+
+        def hear(self, now):
             hits, self.hits = self.hits, []
-            return hits
+            return self.left, self.right, hits
 
     c = clock(KICK_JUMP=0.06, SPEED=0.0)
-    c.listener, c.playing = Ear(), True
+    c.listener = Ear()
     c.step(0.01)
     before = c.travel
     c.listener.hits = [Onset(0, -1.0, 1.0, 0.01), Onset(2, 1.0, 0.45, 0.01)]
