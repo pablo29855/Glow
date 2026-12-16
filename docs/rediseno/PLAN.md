@@ -163,6 +163,18 @@ Si la transparencia falla, prueba en este orden y quédate con la primera que cu
 
 **Criterio de salida:** las cuatro casillas marcadas, con la opción elegida anotada aquí. Si ninguna funciona, **detente e informa a Pablo**; no sigas con la fase 2.
 
+> **Resultado (16-12-2026, `tools/spike.py`, 3 monitores: 1920×1080 a 125 % y 144 Hz, y dos 1920×1080 a 100 % y 60 Hz):**
+>
+> - Opción elegida: **la original**, `QSG_RHI_BACKEND=d3d11` y la bandera `WindowTransparentForInput` de Qt. No hizo falta ninguna alternativa.
+> - Transparencia: captura de las 3 pantallas con el escritorio visible detrás y el arcoíris continuo en las esquinas.
+> - Estilos de cada franja: `TRANSPARENT LAYERED TOOLWINDOW NOACTIVATE TOPMOST`. `WindowFromPoint` en el centro de cada franja devuelve la ventana de debajo, la ventana activa no cambia y `TOOLWINDOW` la deja fuera de Alt+Tab y de la barra de tareas.
+> - `QSG_INFO`: `Creating QRhi with backend D3D11`, adaptador `Intel(R) UHD Graphics` (no el `Microsoft Basic Render Driver`).
+> - Congelación al aparecer: 560 ms la primera medida. Dos cambios la bajan:
+>   1. Los `.qsb` guardan **DXBC** en vez de HLSL (`qsb -c` con `fxc.exe` del SDK de Windows, en `tools/build_shaders.py`). El primer `render` pasa de 104 a 2 ms.
+>   2. Con 12 franjas a la vez el hilo de la interfaz se bloquea 481 ms: cada ventana crea su dispositivo Direct3D. **Se muestran de una en una**, la siguiente cuando la anterior entrega su primer cuadro. La mayor pausa queda en 136 a 171 ms y las 12 están visibles en 0,75 s.
+> - Video a pantalla completa con 12 franjas: **no medido** (hace falta PresentMon o el contador del reproductor). Queda para la tabla de rendimiento de la fase 7.
+> - Aviso para la fase 2: el monitor principal va a 144 Hz. Con el reloj del spike (un `QTimer` de 16 ms) las franjas del tercer monitor perdieron entre el 9 y el 12 % de los cuadros. El reloj por `frameSwapped` de la fase 2 lo debe corregir; se vuelve a medir allí.
+
 ## Fase 2. Motor: `GlowLayer.qml`, `GlowState`, pruebas de continuidad
 
 ### `ui/GlowLayer.qml`
