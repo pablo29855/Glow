@@ -12,14 +12,6 @@ import numpy as np
 
 from .stereo import Onset, StereoAnalyser
 
-try:
-    import soundcard
-except Exception:   # no audio stack: no music reaction, the rest still works
-    soundcard = None
-
-# a chunk read late (the GUI held the GIL): the analyser just misses 10 ms, nothing to report
-warnings.filterwarnings("ignore", "data discontinuity in recording")
-
 
 class Listener:
     """WASAPI loopback of the default speaker, on its own thread because `record` blocks.
@@ -34,7 +26,7 @@ class Listener:
     def __init__(self, cfg, capture=True):
         self.cfg = cfg
         self.analyser = StereoAnalyser(cfg["BEAT_SENSITIVITY"], cfg["MUSIC_RMS_ON"])
-        if capture and soundcard is not None:
+        if capture:
             threading.Thread(target=self._run, daemon=True, name="glow-listener").start()
 
     @property
@@ -54,6 +46,15 @@ class Listener:
         a.feed(data, now)
 
     def _run(self):
+        # imported here: soundcard sets up COM for this thread (multithreaded). On the GUI
+        # thread it would come before Qt's OleInitialize, which then fails.
+        try:
+            import soundcard
+        except Exception:   # no audio stack: no music reaction, the rest still works
+            return
+        # after the import, which sets its own filter: a chunk read late (the GUI held the
+        # GIL) only costs the analyser 10 ms, nothing to report
+        warnings.filterwarnings("ignore", "data discontinuity in recording")
         while True:
             if not self.wanted():
                 time.sleep(0.5)   # music reaction off: capture nothing at all

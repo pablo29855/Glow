@@ -405,6 +405,40 @@ Comportamientos que hoy existen y no se pueden perder:
 
 **Criterio de salida:** capturas de las 6 pestañas en claro y oscuro a 1240×860 y 720×600, comparadas con el prototipo. Todo se maneja con teclado (Tab, flechas, Espacio). Sin avisos de QML en la consola.
 
+> **Resultado (16-12-2026):**
+>
+> - **Capturas.** `python -m glowlib.bridge <carpeta>` abre la ventana sola, sin el resto de la app, y guarda las 24 capturas: 6 pestañas, en claro y oscuro, a 1240×860 y 720×600. Las coloca en un monitor al 100 %, porque en el de 125 % no caben 860 px. Comparadas con el prototipo en el navegador, la estructura y los tokens son los mismos.
+> - **Sin avisos.** La consola de QML queda limpia, también en `stderr` con `QT_FORCE_STDERR_LOGGING=1`.
+> - **Teclado, probado con teclas simuladas sobre la ventana real** (`QTest.keyClick`):
+>   - Tab recorre: segmentos de arriba, interruptores, pestañas y luego el contenido.
+>   - Las flechas cambian de pestaña, de segmento y mueven los deslizadores: `STEREO` pasa de 0,80 a 0,81.
+>   - Espacio activa los interruptores (`AGENT`), «Probar los lados» y «Ajustes finos».
+>   - Guardar un estilo, con nombre escrito y Enter, y eliminarlo con confirmación funcionan solo con teclado.
+>   - El selector de color se abre con Espacio.
+> - **El marco de «Qué mirar» probado:** `watch(2)` enmarca el monitor 2 y el marco desaparece a los 1,8 s.
+> - **Pruebas del `Backend`** (`tests/test_bridge.py`): grosor y golpe, al menos una animación y un color, guardado tras 150 ms de calma (una sola escritura), estilos, límite de 30, restablecer y prueba de lados.
+>
+> **Error de reloj encontrado y corregido.** El reloj avanzaba después de cada cuadro mostrado (`frameSwapped`), así que lo que cambiaba llegaba un cuadro tarde. La ventana de ajustes dibujaba a 32 fps en un monitor de 60 Hz. Ahora avanza en `afterAnimating`, que llega en el hilo de la interfaz justo antes de sincronizar el cuadro, y pide el siguiente cuadro con `update()`. La ventana pasó a 84 fps. Las franjas, con música real y GLOW 1.0 aún abierto:
+>
+> | | Antes | Ahora |
+> |---|---|---|
+> | CPU del proceso | 100 a 130 % de un núcleo | 52 a 68 % |
+> | `step()`, percentil 95 | 2,1 a 3,7 ms | 0,9 a 1,8 ms |
+> | Franjas del monitor de 144 Hz | 88 a 104 fps | 134 a 135 fps |
+> | Franjas de los monitores de 60 Hz | 39 a 55 fps | 52 a 60 fps |
+>
+> GLOW 1.0, medido igual, usa 118,6 %. **Otro error, de la fase 4:** con música, `travel` y `sweep` llegaban como `numpy.float64` y QML los rechazaba con «Unable to assign PyQt_PyObject to double», así que el patrón no avanzaba. Ahora `FrameClock.hear` entrega `float` normales.
+>
+> **Desviaciones:**
+>
+> - Las miniaturas tienen fondo redondeado, pero la luz llega hasta la esquina recta: recortarla exigiría `MultiEffect` por miniatura.
+> - En ventanas bajas el escritorio se encoge hasta 120 px (`alto − 470`). Así, a 720×600, la pestaña conserva espacio; a 1240×860 queda igual que el prototipo.
+> - «Agente / Música» de arriba elige qué muestra la vista previa: con Agente, la escena sin música. Para eso usa su propio `Clock.qml`, `previewClock`, que además siempre tiene opacidad 1, para mostrar el aspecto aunque el borde esté apagado. Las miniaturas quietas usan `stillClock`, un momento fijo.
+> - Un estilo guardado no puede llamarse como uno de GLOW.
+> - Posición y tamaño de la ventana se recuerdan con `Settings` de QtCore, en `HKCU\Software\GLOW\GLOW`.
+> - `soundcard` se importa en el hilo del `Listener`: importado en el hilo de la interfaz, deja COM en modo multihilo y Qt no puede iniciar OLE (`OleInitialize() failed`), que necesitan arrastrar y los diálogos.
+> - Queda para la fase 6, porque necesita la app: los colores de la pantalla en vivo (`Eye`), con su `backend.set_screen_colours`, y los destellos del video como golpes.
+
 ## Fase 6. App, configuración y hooks
 
 1. **Entrada rápida.** En `glow_app.py`, resuelve `on`, `off` y `quit` usando solo `os`, `sys`, `socket`, `tempfile` y `subprocess`. Importa Qt y numpy solo si hay que abrir la app. Los hooks de Claude Code se ejecutan en cada mensaje.

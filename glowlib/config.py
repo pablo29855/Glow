@@ -58,6 +58,12 @@ LIMITS = {
     "ATTACK": (0.002, 0.1), "RELEASE": (0.03, 1.0), "MUSIC_RMS_ON": (0.001, 0.05),
     "MUSIC_HOLD": (0.5, 10.0), "SCREEN_SOURCE": (0, 8), "SCREEN_FLASH": (0.0, 1.0),
 }
+MAX_PROFILES = 30
+
+# what a style or saved profile covers: everything except when the glow switches on,
+# which screen it watches and how the app itself behaves
+STYLE_KEYS = tuple(k for k in LIMITS if k not in ("ENABLED", "AGENT", "MUSIC", "SCREEN_SOURCE",
+                                                  "HIDE_FROM_CAPTURE", "THEME"))
 # changing these needs new strip windows
 GEOMETRY = ("SURGE_THICKNESS", "MONITORS")
 HEX = re.compile(r"#[0-9a-fA-F]{6}")

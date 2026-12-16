@@ -25,8 +25,9 @@ ShaderEffect {
     property color c5: look.c5
     property real spectrum: look.spectrum
     property real saturation: look.saturation
-    property real thickness: look.thickness
-    property real surgeThickness: look.surgeThickness
+    property real depthScale: 1        // previews draw the glow deeper so it reads at their size
+    property real thickness: look.thickness * depthScale
+    property real surgeThickness: look.surgeThickness * depthScale
     property real falloff: look.falloff
     property real peak: look.peak
     property real whiteHot: look.whiteHot

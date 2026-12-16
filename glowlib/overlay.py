@@ -12,7 +12,7 @@ import ctypes.wintypes as w
 import sys
 
 from PyQt6 import sip
-from PyQt6.QtCore import QObject, Qt, QTimer, QUrl
+from PyQt6.QtCore import QObject, QPoint, Qt, QTimer, QUrl
 from PyQt6.QtGui import QColor, QGuiApplication, QVector4D
 from PyQt6.QtQuick import QQuickView
 
@@ -28,6 +28,8 @@ SWP_NOACTIVATE = 0x0010
 WDA_NONE, WDA_EXCLUDEFROMCAPTURE = 0x00, 0x11   # the latter needs Windows 10 2004
 
 STRIP_QML = QUrl.fromLocalFile(str(RESOURCES / "ui" / "Strip.qml"))
+IDENTIFY_QML = QUrl.fromLocalFile(str(RESOURCES / "ui" / "Identify.qml"))
+IDENTIFY_MS = 1800
 FLAGS = (Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint
          | Qt.WindowType.Tool | Qt.WindowType.WindowTransparentForInput
          | Qt.WindowType.WindowDoesNotAcceptFocus | Qt.WindowType.NoDropShadowWindowHint)
@@ -183,6 +185,30 @@ class Overlay(QObject):
         hwnd = int(view.winId())
         user32.SetWindowPos(hwnd, HWND_TOPMOST, *rect, SWP_NOACTIVATE)
         return window_rect(hwnd) == rect
+
+    def identify(self, rect, label):
+        """Frame `rect` (physical pixels) for a moment, labelled. Never takes the focus."""
+        if getattr(self, "_frame", None) is not None:
+            sip.delete(self._frame)
+        x, y, width, height = rect
+        view = QQuickView(self.engine, None)
+        view.setFlags(FLAGS)
+        view.setColor(QColor(0, 0, 0, 0))
+        view.setResizeMode(QQuickView.ResizeMode.SizeRootObjectToView)
+        view.setInitialProperties({"label": label})
+        view.setSource(IDENTIFY_QML)
+        screen = QGuiApplication.screenAt(QPoint(x + width // 2, y + height // 2)) or QGuiApplication.primaryScreen()
+        ratio = screen.devicePixelRatio()
+        view.setGeometry(round(x / ratio), round(y / ratio), max(1, round(width / ratio)), max(1, round(height / ratio)))
+        view.show()
+        self.place(view, rect)
+        self._frame = view
+        QTimer.singleShot(IDENTIFY_MS, lambda: self._unframe(view))
+
+    def _unframe(self, view):
+        if self._frame is view:
+            self._frame = None
+            sip.delete(view)
 
     def hide_from_capture(self, view):
         if view.isVisible():

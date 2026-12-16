@@ -77,6 +77,11 @@ def make_clock(engine):
     return hub
 
 
+# a lively moment with music: what a thumbnail shows when it is not animated
+STILL = pack(20.0, 3.0, 1.0, 0.3, 1.0, 1.0, (0.6, 0.5, 0.4), (0.6, 0.5, 0.4),
+             [(0.5, 0.35, 1.0, 0.2), (0.2, 0.9, 0.7, 0.6)])
+
+
 def _getter(name):
     return lambda self: self._v[name]
 
@@ -128,7 +133,9 @@ class FrameClock(QObject):
         self.pulses = collections.deque(maxlen=8)      # (pan, born, strength, tone), newest first
         self.struck = 0                                # pulses so far: each gets its own tone
         self.demo_at = -1e9
-        self.wanted = False    # the agent or the settings preview wants the glow on
+        self.wanted = False    # the agent is working
+        self.live = False      # «Ver en mis pantallas» in the settings window
+        self.preview_music = True   # settings preview: as with music (True) or as for the agent
         self.playing = False   # what we hear counts as music (updated by step)
         self.listener = None   # glowlib.audio.Listener once music is on
         self.test = None       # glowlib.audio.SideTest: replaces the music while it runs
@@ -137,9 +144,13 @@ class FrameClock(QObject):
         self.t = pack(0, 0, 0, 0, 0, 0, (0,) * 3, (0,) * 3, ())
         self.engine = engine
         self.main = make_clock(engine) if engine is not None else None
+        self.preview = make_clock(engine) if engine is not None else None   # the settings window's
+        self.still = make_clock(engine) if engine is not None else None     # a fixed moment, for thumbnails
+        if self.still is not None:
+            self.still.setProperty("t", STILL)
         self.displays = []     # [Clock.qml, seconds per frame, next due]
         self.cost = collections.deque(maxlen=1200)     # step() seconds, for the p95 check
-        self._late = QTimer(self, singleShot=True, timerType=Qt.TimerType.PreciseTimer, timeout=self.step)
+        self._late = QTimer(self, singleShot=True, timerType=Qt.TimerType.PreciseTimer, timeout=self._wake)
 
     @property
     def idle(self):
@@ -149,7 +160,8 @@ class FrameClock(QObject):
     def on(self):
         """Someone wants the glow: the agent, the preview, the side test or music playing."""
         c = self.cfg
-        return c["ENABLED"] and (self.wanted or self.test is not None or (c["MUSIC"] and self.playing))
+        return c["ENABLED"] and (self.wanted or self.live or self.test is not None
+                                 or (c["MUSIC"] and self.playing))
 
     def add_display(self, hertz):
         """A Clock.qml for a display that shows `hertz` frames a second."""
@@ -164,14 +176,28 @@ class FrameClock(QObject):
         self.displays = []
 
     def attach(self, window):
-        """Step after every frame `window` shows. None stops the clock."""
+        """Step once per frame of `window`, and keep its frames coming. None stops the clock.
+
+        afterAnimating comes on the GUI thread right before the frame is synchronised, so
+        what step() sets lands in that same frame. Stepping after frameSwapped instead
+        lands one frame late and the window ends up drawing every other vsync.
+        """
         if self.window is not None:
-            self.window.frameSwapped.disconnect(self.step)
+            self.window.afterAnimating.disconnect(self._frame)
+        self._late.stop()
         self.window = window
         if window is not None:
-            # queued: step() runs in the next turn of the event loop, never inside the swap
-            window.frameSwapped.connect(self.step, Qt.ConnectionType.QueuedConnection)
-            self.step()
+            window.afterAnimating.connect(self._frame)
+            window.update()
+
+    def _frame(self):
+        self.step()
+        if self.window is not None and not self._late.isActive():
+            self.window.update()   # the next frame; a REFRESH cap asks for it later instead
+
+    def _wake(self):
+        if self.window is not None:
+            self.window.update()
 
     def hear(self, now):
         """(left, right, onsets) of the side test or the music; silence when neither plays."""
@@ -179,13 +205,15 @@ class FrameClock(QObject):
         self.playing = source is not None and source.playing
         if not self.playing:
             return (0.0,) * 3, (0.0,) * 3, []
-        return source.hear(now)
+        left, right, onsets = source.hear(now)
+        # plain floats: numpy scalars would reach QML as opaque objects, not numbers
+        return [float(v) for v in left], [float(v) for v in right], onsets
 
     @pyqtSlot()
     def step(self, now=None):
         now = time.perf_counter() if now is None else now
         if self.interval and now - self.last < self.interval - 0.002:
-            # manual 60 or 30: skip this frame, but keep the loop alive
+            # manual 60 or 30: skip this frame and ask for one when it is due
             self._late.start(max(1, round((self.interval - (now - self.last)) * 1000)))
             return
         began = time.perf_counter()
@@ -232,6 +260,12 @@ class FrameClock(QObject):
                       [(pan, now - born, strength, tone) for pan, born, strength, tone in self.pulses])
         if self.main is not None:
             self.main.setProperty("t", self.t)
+            # the preview shows the look whether the glow is on or not
+            seen = list(self.t)
+            seen[5] = 1.0
+            if not self.preview_music:
+                seen[4:14] = [0.0] * 10
+            self.preview.setProperty("t", seen)
         for display in self.displays:
             hub, every, due = display
             if now >= due - 0.002:   # on a grid of its own rate: 60 Hz stays 60 Hz on average
