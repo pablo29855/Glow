@@ -556,6 +556,15 @@ Si `step()` pasa de 2 ms, agrupa primero las propiedades en menos `vector4d`. Si
 > - Actualizar la 1.0 instalada de Pablo.
 > - CI en GitHub.
 
+> **Memoria (16-12-2026).** GLOW 2 instalado usaba 1,26 GB de memoria privada y 316 hilos.
+>
+> - **Causa principal:** `import numpy` reservaba 492 MB. OpenBLAS prepara búferes para los 16 hilos del procesador, y GLOW no hace álgebra lineal (la FFT no usa OpenBLAS). `glowlib/__init__.py` fija `OPENBLAS_NUM_THREADS=1` antes de cargar numpy.
+>   - Con todo apagado: de 545 a 55 MB. Con las 12 franjas encendidas: ~600 MB en vez de ~1,1 GB.
+>   - El análisis de audio y `step()` miden igual (281–334 frente a 297–366 µs por bloque; 9 frente a 10–11 µs). La medida de 30 s, alternando el código anterior y el nuevo con la misma carga, también da igual.
+> - **Lo que queda:** cada franja tiene su propio dispositivo Direct3D, unos 35 MB y 4 hilos (~430 MB las 12); la ventana de ajustes suma ~100 MB. PyQt6 6.12 no expone `QQuickGraphicsDevice.fromDeviceAndContext` ni `fromRhi`, solo `fromOpenGLContext`, así que no se puede compartir un dispositivo. El bucle `basic` usa la misma memoria.
+> - **Descartado:** devolver los dispositivos de las franjas tras 60 s apagadas (`setPersistentGraphics(False)` y `releaseResources()`) bajaba de ~600 a ~265 MB. Pero en una prueba de estrés, con la ventana de ajustes abierta mientras las franjas se liberaban y recreaban, el proceso cayó con `0xc0000374` (corrupción del montículo) en un hilo nativo. Un cierre inesperado pesa más que 300 MB.
+> - Sin medir: una sola ventana por monitor reduciría los dispositivos de 12 a 3, pero vuelve a componer el monitor entero.
+
 ## Lista final
 
 - [ ] Pruebas de continuidad, estéreo y configuración en verde.
