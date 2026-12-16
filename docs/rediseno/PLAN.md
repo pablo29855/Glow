@@ -285,6 +285,26 @@ Valores de referencia ya medidos en el prototipo (escala 0 a 255). «Actual» es
 
 **Criterio de salida:** con 1, 2 y 3 monitores y escalas de 100, 125 y 150 %, una foto ampliada de las 4 esquinas de cada monitor no muestra línea ni salto. Conectar y desconectar un monitor no cierra la app ni deja franjas sueltas.
 
+> **Resultado (16-12-2026, `python -m glowlib.overlay`):**
+>
+> - **Verificado** con 3 monitores (125 % a 144 Hz y dos al 100 % a 60 Hz): las 12 franjas quedan donde deben según `GetWindowRect`. Leyendo cada franja ya colocada y uniéndolas por monitor, el mayor salto en las esquinas es 7 u 8.
+> - **Foto de pantalla:** no sirve mientras GLOW 1.0 está abierto, porque dibuja encima con su motor antiguo.
+> - **No verificado:** 1 y 2 monitores, escala de 150 % y conectar o desconectar un monitor en caliente. Falta hardware o cambiar la configuración de Windows. La reconstrucción, que es lo que hace un cambio de monitores, sí se probó: al cambiar `SURGE_THICKNESS` quedan 12 ventanas visibles, ninguna suelta, y al ocultar quedan 0.
+> - **Paso 6:** `BitBlt` sin `CAPTUREBLT` **sí** ve las franjas nuevas (verde 71,6 frente a 0 sin ellas). `grab()` recibe `inset` y el `Eye` usará `overlay.depth`. GLOW 1.0, en modo pantalla, se tiñó con las franjas de prueba: la retroalimentación es real.
+> - **Paso 7:** con `HIDE_FROM_CAPTURE` la captura no las ve (−2,3) y al apagarlo vuelven (71,7).
+>
+> **Cambio de diseño: un `ui/Clock.qml` por monitor en vez de la señal `ticked`.** Con `ticked`, cada una de las 48 capas (12 franjas × 4 animaciones) leía 20 propiedades de Python por cuadro: `step()` tardaba 5,1 ms en el percentil 95 y el proceso usaba 122 % de un núcleo. Ahora `FrameClock` empaqueta lo que cambia en una lista, la entrega con un solo `setProperty("t", …)` a cada `Clock.qml` y las capas leen de ahí. El monitor más rápido usa `clock.main`. Los más lentos tienen el suyo, que se actualiza en una rejilla de su propia frecuencia: sin esto, los monitores de 60 Hz dibujaban unos 90 cuadros por segundo. `GlowState` conserva `looked` para los ajustes y suma `modesChanged`, porque una lista nueva de animaciones recrea las capas y no debe cambiar con cada paso de un deslizador.
+>
+> **Rendimiento medido.** Las medidas no son limpias: GLOW 1.0 estaba abierto (119 % de un núcleo con música) y sonaba un video de YouTube, y la GPU Intel ya iba al 45 % solo con DWM.
+>
+> | Configuración (4 animaciones) | CPU del proceso | GPU 3D propia | DWM extra | Cadencia del monitor de 144 Hz |
+> |---|---|---|---|---|
+> | 12 franjas | 85 a 116 % de un núcleo | 36 % | +4 | 104 a 124 fps, 15 a 39 % de cuadros tardíos |
+> | Una ventana por monitor | 34 a 37 % | 42 % | +8,5 | 99 fps, 47 % tardíos |
+> | 12 franjas, solo Arcoíris | 83 % | 25 % | | 123 fps |
+>
+> El costo no está en el shader: con Arcoíris solo apenas baja. Es un costo fijo de cada ventana por cuadro. Por hilo: la interfaz 20 % y cada franja del monitor de 144 Hz cerca de 11 %. La decisión entre 12 franjas y una ventana por monitor se toma en la fase 7, con GLOW 1.0 cerrado, como pide el plan.
+
 ## Fase 4. Estéreo
 
 1. Copia `glow_stereo.py` a `glowlib/stereo.py` y añade `python -m glowlib.stereo` a las pruebas.

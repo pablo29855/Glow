@@ -15,7 +15,7 @@ from PyQt6.QtQuick import QQuickView, QQuickWindow                   # noqa: E40
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from glowlib import config                     # noqa: E402
-from glowlib.state import GlowState, look_of   # noqa: E402
+from glowlib.state import GlowState, look_of, make_clock, pack   # noqa: E402
 
 MAIN_STAGE = ["#00e5ff", "#2962ff", "#d500f9", "#ff1744", "#ffd600"]
 W, H = 1920, 1080
@@ -32,7 +32,9 @@ def settings(**changes):
 
 
 state = GlowState(settings())
+clock = make_clock(engine)
 engine.rootContext().setContextProperty("glowState", state)
+engine.rootContext().setContextProperty("glowClock", clock)
 
 
 def render(mode, view, monitor_index=1, monitor_count=3, size=None):
@@ -71,9 +73,4 @@ def set_look(**changes):
 
 def set_moment(t, music=1.0, left=(0.8, 0.5, 0.6), right=(0.5, 0.4, 0.2), pulses=()):
     """A frame of the shared clock. pulses: (pan 0..1, age s, strength, tone)."""
-    tick = {"time": t, "travel": t * 1.3 % 100, "sweep": t * 1.7, "siren": t * 1.2 % 1,
-            "music": music, "glowOpacity": 1.0,
-            "bandsL": QVector4D(*left, 0), "bandsR": QVector4D(*right, 0)}
-    for k in range(8):
-        tick[f"p{k}"] = QVector4D(*pulses[k]) if k < len(pulses) else QVector4D(0.5, 99, 0, 0)
-    state.set_tick(tick)
+    clock.setProperty("t", pack(t, t * 1.3 % 100, t * 1.7, t * 1.2 % 1, music, 1.0, left, right, pulses))

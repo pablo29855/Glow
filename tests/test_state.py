@@ -3,12 +3,12 @@ import collections
 
 import glowrender  # noqa: F401  (QGuiApplication and sys.path)
 from glowlib import config
-from glowlib.state import DEMO_BEAT, FrameClock, GlowState, look_of
+from glowlib.state import DEMO_BEAT, FrameClock, look_of
 
 
 def clock(**changes):
     cfg = config.apply_config(config.defaults(), changes)
-    c = FrameClock(cfg, GlowState(cfg))
+    c = FrameClock(cfg)
     c.last = 0.0
     return c
 
@@ -72,11 +72,11 @@ def test_refresh_cap_drops_early_frames():
     c = clock()
     c.interval = 1 / 30
     c.step(1 / 30)
-    t = c.state.time
+    t = c.t
     c.step(1 / 30 + 1 / 144)
-    assert c.state.time == t, "a 144 Hz frame inside the 30 Hz interval is skipped"
+    assert c.t is t, "a 144 Hz frame inside the 30 Hz interval is skipped"
     c.step(2 / 30)
-    assert c.state.time != t
+    assert c.t is not t
 
 
 def test_travel_closes_at_100():

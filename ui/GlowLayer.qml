@@ -34,23 +34,24 @@ ShaderEffect {
     property real beatDecay: look.beatDecay
     property real stereo: look.stereo
 
-    // what changes every frame, always from the common clock
-    property real time: glowState.time
-    property real travel: glowState.travel
-    property real sweep: glowState.sweep
-    property real siren: glowState.siren
-    property real music: glowState.music
-    property vector4d bandsL: glowState.bandsL
-    property vector4d bandsR: glowState.bandsR
-    property vector4d p0: glowState.p0
-    property vector4d p1: glowState.p1
-    property vector4d p2: glowState.p2
-    property vector4d p3: glowState.p3
-    property vector4d p4: glowState.p4
-    property vector4d p5: glowState.p5
-    property vector4d p6: glowState.p6
-    property vector4d p7: glowState.p7
-    property real glowOpacity: glowState.glowOpacity   // not `opacity`: Item already has one
+    // what changes every frame: a Clock.qml, the one of this layer's display
+    property QtObject clock: glowClock
+    property real time: clock.time
+    property real travel: clock.travel
+    property real sweep: clock.sweep
+    property real siren: clock.siren
+    property real music: clock.music
+    property vector4d bandsL: clock.bandsL
+    property vector4d bandsR: clock.bandsR
+    property vector4d p0: clock.p0
+    property vector4d p1: clock.p1
+    property vector4d p2: clock.p2
+    property vector4d p3: clock.p3
+    property vector4d p4: clock.p4
+    property vector4d p5: clock.p5
+    property vector4d p6: clock.p6
+    property vector4d p7: clock.p7
+    property real glowOpacity: clock.glowOpacity   // not `opacity`: Item already has one
 
     blending: true
     fragmentShader: Qt.resolvedUrl("../shaders/glow_" + mode + ".frag.qsb")

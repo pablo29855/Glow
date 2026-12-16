@@ -1,14 +1,22 @@
-"""GlowState is what QML reads; FrameClock advances it once per displayed frame.
+"""GlowState holds the settings QML reads; FrameClock advances the glow once per frame.
 
 Everything moves with absolute time (time.perf_counter): a dropped frame does not slow
 the glow down, the next one lands where it should.
+
+What changes every frame does not go through Python properties: FrameClock packs it into
+one list and hands it to a ui/Clock.qml per display, which every layer of that display
+reads. One call per display and frame instead of twenty per layer.
 """
 import collections
 import math
 import time
 
-from PyQt6.QtCore import QObject, Qt, QTimer, pyqtProperty, pyqtSignal, pyqtSlot
-from PyQt6.QtGui import QColor, QVector4D
+from PyQt6.QtCore import QObject, Qt, QTimer, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
+from PyQt6.QtGui import QColor
+from PyQt6.QtQml import QQmlComponent
+
+from . import RESOURCES
+from .catalog import MODES
 
 EMPTY_PULSE = (0.5, 99.0, 0.0, 0.0)  # pan, age, strength, tone: an unused slot
 PULSE_LIFE = 2.0       # the shader ignores pulses older than this
@@ -17,13 +25,12 @@ DEMO_POWER = 0.6
 MUSIC_EASE = 0.3       # seconds to bring the music reaction in or out
 TRAVEL_LOOP = 100.0    # shader speeds are multiples of 0.01: every pattern closes here
 MAX_DT = 0.1           # no jump after a stall or after sleep
+CLOCK_QML = RESOURCES / "ui" / "Clock.qml"
 
-# one property per shader uniform; looked when a setting changes, ticked every frame
+# one property per shader setting, all announced by `looked`
 LOOK = {"paletteCount": float, **{f"c{k}": QColor for k in range(6)},
         **dict.fromkeys(("spectrum", "saturation", "thickness", "surgeThickness", "falloff",
                          "peak", "whiteHot", "beatFloor", "beatDecay", "stereo"), float)}
-TICK = {**dict.fromkeys(("time", "travel", "sweep", "siren", "music", "glowOpacity"), float),
-        "bandsL": QVector4D, "bandsR": QVector4D, **{f"p{k}": QVector4D for k in range(8)}}
 
 
 def look_of(cfg, screen=None):
@@ -48,43 +55,72 @@ def look_of(cfg, screen=None):
     return look
 
 
+def modes_of(cfg):
+    """Shader MODE numbers of the animations that are on."""
+    return [MODES.index(name) for name in cfg["MODES_ON"]]
+
+
+def pack(time_, travel, sweep, siren, music, opacity, left, right, pulses):
+    """The list a Clock.qml reads: see its `t`. pulses: (pan, age, strength, tone), up to 8."""
+    t = [time_, travel, sweep, siren, music, opacity, *left[:3], 0.0, *right[:3], 0.0]
+    for k in range(8):
+        t.extend(pulses[k] if k < len(pulses) else EMPTY_PULSE)
+    return t
+
+
+def make_clock(engine):
+    """A new ui/Clock.qml object in `engine`."""
+    component = QQmlComponent(engine, QUrl.fromLocalFile(str(CLOCK_QML)))
+    hub = component.create()
+    if hub is None:
+        raise RuntimeError("; ".join(e.toString() for e in component.errors()))
+    return hub
+
+
 def _getter(name):
     return lambda self: self._v[name]
 
 
 class GlowState(QObject):
-    """Read-only for QML. Two signals and no more: one per property would multiply the work."""
+    """Settings for QML, read-only. One signal for all of them: one each would multiply the work.
+
+    `modes` has its own: a new list rebuilds the layers, so it must not change with every
+    slider step.
+    """
 
     looked = pyqtSignal()
-    ticked = pyqtSignal()
+    modesChanged = pyqtSignal()
+    modes = pyqtProperty("QVariantList", fget=lambda self: self._modes, notify=modesChanged)
     for _name, _kind in LOOK.items():
         locals()[_name] = pyqtProperty(_kind, fget=_getter(_name), notify=looked)
-    for _name, _kind in TICK.items():
-        locals()[_name] = pyqtProperty(_kind, fget=_getter(_name), notify=ticked)
     del _name, _kind
 
     def __init__(self, cfg, parent=None):
         super().__init__(parent)
-        self._v = {k: QVector4D(*EMPTY_PULSE) for k in TICK if k.startswith("p")}
-        self._v.update(dict.fromkeys(("time", "travel", "sweep", "siren", "music", "glowOpacity"), 0.0))
-        self._v.update(bandsL=QVector4D(), bandsR=QVector4D())
-        self._v.update(look_of(cfg))
+        self._v = look_of(cfg)
+        self._modes = modes_of(cfg)
+
+    def set_modes(self, modes):
+        if modes != self._modes:
+            self._modes = list(modes)
+            self.modesChanged.emit()
 
     def set_look(self, values):
         self._v.update(values)
         self.looked.emit()
 
-    def set_tick(self, values):
-        self._v.update(values)
-        self.ticked.emit()
-
 
 class FrameClock(QObject):
-    """Advances GlowState once per frame of the display with the most hertz (see attach)."""
+    """Advances the glow once per frame of the display with the most hertz (see attach).
 
-    def __init__(self, cfg, state, parent=None):
+    `main` is the Clock.qml of that display and of the settings window. Slower displays
+    get their own (add_display), refreshed at their own rate so they never draw frames
+    they cannot show.
+    """
+
+    def __init__(self, cfg, engine=None, parent=None):
         super().__init__(parent)
-        self.cfg, self.state = cfg, state
+        self.cfg = cfg
         self.start = self.last = time.perf_counter()
         self.travel = self.sweep = self.siren = 0.0
         self.music = self.opacity = self.beat = 0.0
@@ -97,12 +133,28 @@ class FrameClock(QObject):
         self.listener = None   # glowlib.audio.Listener once music is on
         self.interval = 0.0    # REFRESH cap in seconds; 0 follows the display
         self.window = None
+        self.t = pack(0, 0, 0, 0, 0, 0, (0,) * 3, (0,) * 3, ())
+        self.engine = engine
+        self.main = make_clock(engine) if engine is not None else None
+        self.displays = []     # [Clock.qml, seconds per frame, next due]
         self.cost = collections.deque(maxlen=1200)     # step() seconds, for the p95 check
         self._late = QTimer(self, singleShot=True, timerType=Qt.TimerType.PreciseTimer, timeout=self.step)
 
     @property
     def idle(self):
         return self.opacity <= 0.0 and not (self.cfg["ENABLED"] and self.wanted)
+
+    def add_display(self, hertz):
+        """A Clock.qml for a display that shows `hertz` frames a second."""
+        hub = make_clock(self.engine)
+        hub.setProperty("t", self.t)
+        self.displays.append([hub, 1.0 / hertz, 0.0])
+        return hub
+
+    def drop_displays(self):
+        for hub, _, _ in self.displays:
+            hub.deleteLater()
+        self.displays = []
 
     def attach(self, window):
         """Step after every frame `window` shows. None stops the clock."""
@@ -166,16 +218,16 @@ class FrameClock(QObject):
         while self.pulses and now - self.pulses[-1][1] > PULSE_LIFE:
             self.pulses.pop()
 
-        tick = {"time": (now - self.start) % 3600, "travel": self.travel, "sweep": self.sweep,
-                "siren": self.siren, "music": self.music, "glowOpacity": self.opacity,
-                "bandsL": QVector4D(*self.left, 0.0), "bandsR": QVector4D(*self.right, 0.0)}
-        for k in range(8):
-            if k < len(self.pulses):
-                pan, born, strength, tone = self.pulses[k]
-                tick[f"p{k}"] = QVector4D(pan, now - born, strength, tone)
-            else:
-                tick[f"p{k}"] = QVector4D(*EMPTY_PULSE)
-        self.state.set_tick(tick)
+        self.t = pack((now - self.start) % 3600, self.travel, self.sweep, self.siren, self.music,
+                      self.opacity, self.left, self.right,
+                      [(pan, now - born, strength, tone) for pan, born, strength, tone in self.pulses])
+        if self.main is not None:
+            self.main.setProperty("t", self.t)
+        for display in self.displays:
+            hub, every, due = display
+            if now >= due - 0.002:   # on a grid of its own rate: 60 Hz stays 60 Hz on average
+                hub.setProperty("t", self.t)
+                display[2] = due + every if due + every > now else now + every
         self.cost.append(time.perf_counter() - began)
 
     def pulse(self, pan, born, strength):
