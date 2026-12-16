@@ -8,6 +8,12 @@ Todo viene incluido: no hace falta instalar Python. El instalador no está firma
 
 Guía paso a paso y solución de problemas: [docs/instalacion.md](https://github.com/pablo29855/Glow/blob/main/docs/instalacion.md).
 
+## Novedades en 2.0.1
+
+- **Mucha menos memoria.** Con el brillo apagado, GLOW ocupa unos 55 MB (antes unos 545 MB). Con el brillo encendido, unos 600 MB (antes 1,1 GB). Funciona igual de fluido.
+
+Al actualizar se conservan tus ajustes y tus estilos.
+
 ## Novedades en 2.0.0
 
 - **El brillo lo dibuja la tarjeta gráfica.** Más fluido, a la frecuencia de cada monitor, y con todo apagado GLOW no consume nada.

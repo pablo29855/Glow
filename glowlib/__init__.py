@@ -12,7 +12,7 @@ from pathlib import Path
 # on 16 threads) and GLOW does no linear algebra; the FFT does not use it
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
-VERSION = "2.0.0"   # single source: installer/build.py and the release tag read it
+VERSION = "2.0.1"   # single source: installer/build.py and the release tag read it
 FROZEN = getattr(sys, "frozen", False)   # built into GLOW.exe by PyInstaller
 # ui/, shaders/ and glow.ico: next to the package, or unpacked by PyInstaller
 RESOURCES = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
