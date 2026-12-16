@@ -13,6 +13,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - run: pip install -r requirements.txt
-      # offline self-check: seams, every animation closes its loop, beat detection
-      - run: python glow.py check
+      - run: pip install -r requirements.txt pytest
+      # seams and continuity are rendered by Direct3D 11: WARP on a runner without a GPU
+      - run: python -m pytest tests -q
+      - run: python -m glowlib.stereo

@@ -496,6 +496,42 @@ Comportamientos que hoy existen y no se pueden perder:
 
 Si `step()` pasa de 2 ms, agrupa primero las propiedades en menos `vector4d`. Si las 12 ventanas no mantienen la cadencia, pasa a una ventana por monitor (opción d de la fase 1) y vuelve a medir.
 
+> **Resultado, primera parte (16-12-2026): limpieza y empaquetado.** Queda pendiente la medición de rendimiento: necesita GLOW 1.0 cerrado (ver abajo).
+>
+> - **Borrados:** `glow.py`, `glow_ui.py` y `tools/spike.py`. El spike de la fase 1 ya no funcionaba con la interfaz actual; queda en el historial.
+>   - Las comprobaciones de `selfcheck` que pedía conservar pasan a `tests/test_screen.py`: configuración no fiable, colores de la pantalla, destellos y colores de la pantalla en el brillo.
+>   - El generador de `glow.ico` (`python glow.py icon`) se va con `glow.py`. El icono sigue en el repositorio.
+> - **PyInstaller onedir, sin UPX.** Empaqueta `ui/`, `shaders/*.qsb` y `glow.ico`. Después, `installer/build.py` poda lo que GLOW nunca carga: otros estilos de Controls, módulos QML con sus DLL, OpenGL por software, TLS y OpenSSL de Qt, y las traducciones salvo las españolas.
+>   - Resultado: de 214 a 124 MB instalado; el instalador pesa 35,4 MB.
+>   - Las traducciones españolas se quedan porque sin ellas el selector de color muestra «OK/Cancel».
+> - **Variante congelada de prueba, sin Python en el `PATH`:** misma construcción y poda, con puerto 50999, para no chocar con GLOW 1.0.
+>   - Carga las 6 pestañas, abre el selector de color con Espacio (en español) y enciende y apaga las franjas con el archivo del agente.
+>   - El registro queda sin avisos de QML; `step()` p95 0,8 ms.
+>   - **No probada en una cuenta de Windows sin Python:** crear una cuenta queda para Pablo.
+> - **`GLOW.exe on` y `off` con la app abierta,** medido con arranque nativo (`subprocess.run`), 10 veces cada uno:
+>   - Mediana 282 y 285 ms, máximo 293 y 306 ms. Un ejecutable congelado vacío tarda 163 ms en este equipo.
+>   - Antes de excluir `setuptools` y `multiprocessing` tardaba 550 a 700 ms: sus «runtime hooks» de PyInstaller los importaban en cada arranque, sin que GLOW los use.
+>   - El primer arranque de un ejecutable recién creado tarda 1,3 a 1,8 s mientras el antivirus lo revisa.
+> - **Instalador:**
+>   - Copia `LICENSE`.
+>   - Antes de copiar, ejecuta el `GLOW.exe quit` ya instalado: el 1.x se cierra solo y el 2.x cierra además un 1.x.
+>   - Al desinstalar borra `glow.json.bak`, el registro y la posición de la ventana.
+>   - **Sin probar actualizando la 1.0 de Pablo:** reemplazaría su instalación.
+> - **`LICENSE`:** el texto oficial de la GPL v3 (29 de junio de 2007), copiado del que trae PyQt6 6.12.1. El de gnu.org solo cambia `http` por `https` en los enlaces.
+> - **CI:**
+>   - `tests.yml` corre `pytest` y `python -m glowlib.stereo`; `build.yml` instala `pytest`, porque `build.py` pasa las pruebas antes de congelar.
+>   - **Sin probar en GitHub:** no subí nada. Las pruebas que dibujan con Direct3D 11 deberían usar WARP en un servidor sin GPU. Si fallan por eso, se marcan como locales sin borrarlas (punto 5).
+> - README, guía de instalación, notas de la versión y captura, actualizados a GLOW 2.
+>
+> **Pendiente, con GLOW 1.0 cerrado:**
+>
+> - Probar `GLOW.exe` real de punta a punta: ventana, bandeja, hooks y `quit`.
+> - Medir la tabla de rendimiento contra la 1.0.0, 60 s, sin la 1.0 abierta. Con la 1.0 abierta, la última medida fue:
+>   - CPU 52 a 68 % de un núcleo, frente a 118,6 % de la 1.0.
+>   - `step()` p95 de 0,9 a 1,8 ms.
+>   - Cuadros tardíos: 2,5 a 18,9 %, por encima del 1 %. Hay que medirlos sin la 1.0 compitiendo por la GPU antes de decidir entre 12 franjas y una ventana por monitor.
+> - Hacer la prueba con video.
+
 ## Lista final
 
 - [ ] Pruebas de continuidad, estéreo y configuración en verde.

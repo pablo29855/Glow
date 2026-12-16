@@ -90,3 +90,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+    os._exit(0)   # no interpreter teardown: the hooks wait for this process on every message
